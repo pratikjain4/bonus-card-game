@@ -1,0 +1,63 @@
+# Bonus — Card Game Scorekeeper
+
+A modern web app for tracking scores in the **Bonus** card game (4–7 players, 52-card deck).
+
+## Features
+
+- **4 to 7 Players:** Auto-scales Round 1 cards (`13` for 4 players, `10` for 5, `8` for 6, `7` for 7) down to `1`, ending with **Game of 0** (`1` blind card).
+- **Hook Rule Validation:** The **Count** column and **Bid Count Validator** warn in **red** if everyone's estimates add up to the round's card count (or `1` in Game of 0).
+- **Play-Round Gating:** Actual wins (`Act`) stay locked until all estimates are valid and you click **Play Round** (or **Play**). Other rounds stay locked while a round is in progress.
+- **Scoring:** Matching your estimate awards `10 + Actual` points; missing awards your `Actual` score.
+- **Two Views:** Switch anytime between **Bento** (live leaderboard, score trend chart, validator gauge, round cards) and **Classic** (full table view).
+- **Auto-Save & Themes:** Player names, scores, view preference, and Light / Black-and-Grey Dark Mode save automatically in your browser.
+
+---
+
+## Easiest Way to Run (Windows — No Coding Needed)
+
+1. **Install Node.js (one-time step):**
+   - Go to **https://nodejs.org/** and download the **LTS** installer.
+   - Run the installer and click **Next** until it finishes.
+2. **Start the app:**
+   - Open this folder and double-click **`Start Bonus Game.bat`**.
+   - On the very first run, it will automatically install dependencies (~15 seconds) and then open **http://localhost:5173/** in your browser.
+   - Keep the black command window open while you play; close it when you are done.
+
+> **Tip for sharing via email or chat:** Use **`bonus-card-game.zip`** (or zip this folder *without* `node_modules`). Whoever receives it just unzips it, installs Node.js once if needed, and double-clicks **`Start Bonus Game.bat`**.
+
+---
+
+## Manual Setup (Windows, Mac, or Linux)
+
+1. Install **Node.js (LTS)** from https://nodejs.org/.
+2. Open a terminal inside this folder and run:
+   ```bash
+   npm install
+   npm run dev
+   ```
+3. Open the link printed in the terminal (usually **http://localhost:5173/**) in your browser.
+
+---
+
+## Optional: Host Online (Zero Setup for Friends)
+
+If you want friends to open it from a normal website link on any phone or laptop without installing anything:
+
+1. Run:
+   ```bash
+   npm run build
+   ```
+2. Upload the generated `dist/` folder to any free static host such as **Netlify Drop** (`https://app.netlify.com/drop`), **Vercel**, or **Cloudflare Pages**.
+
+---
+
+## Automated Tests
+
+The game rules have automated tests (scoring, the forbidden bid total, the Actual limits, the dealer rotation, keyboard number entry, and whole random games played by the demo).
+
+```bash
+npm test          # run all tests once
+npm run test:watch   # re-run automatically while you edit
+```
+
+The tests live next to the code in `src/game/*.test.ts`.
