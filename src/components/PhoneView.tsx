@@ -412,6 +412,18 @@ export function PhoneView({
                         placeholder={`Player ${playerIndex + 1}`}
                         aria-label={`Name of player ${playerIndex + 1}`}
                         maxLength={14}
+                        onFocus={(e) => {
+                          // Select the whole name so one backspace (or just typing)
+                          // replaces it. Mobile browsers place the caret after the
+                          // tap, so select again once that has happened.
+                          const input = e.currentTarget;
+                          input.select();
+                          window.setTimeout(() => {
+                            if (document.activeElement === input) {
+                              input.setSelectionRange(0, input.value.length);
+                            }
+                          }, 0);
+                        }}
                         onChange={(e) =>
                           onPlayerNameChange(player.id, e.target.value)
                         }
