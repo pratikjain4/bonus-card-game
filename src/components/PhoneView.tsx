@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   BarChart3,
@@ -179,6 +179,8 @@ export function PhoneView({
   const [tab, setTab] = useState<Tab>('round');
   const [sheet, setSheet] = useState<Sheet>('none');
   const [picker, setPicker] = useState<PickerTarget | null>(null);
+  // each player's name as it was when its box got focus
+  const nameBeforeEdit = useRef<Record<string, string>>({});
 
   const roundIndex = activeRoundIndex;
   const round = rounds[roundIndex];
@@ -409,10 +411,11 @@ export function PhoneView({
                       <input
                         className="ph-name-input"
                         value={player.name}
-                        placeholder={`Player ${playerIndex + 1}`}
                         aria-label={`Name of player ${playerIndex + 1}`}
                         maxLength={14}
                         onFocus={(e) => {
+                          // remember the name so it can come back if the box is left empty
+                          nameBeforeEdit.current[player.id] = player.name;
                           // Select the whole name so one backspace (or just typing)
                           // replaces it. Mobile browsers place the caret after the
                           // tap, so select again once that has happened.
@@ -427,7 +430,15 @@ export function PhoneView({
                         onChange={(e) =>
                           onPlayerNameChange(player.id, e.target.value)
                         }
-                        onBlur={() => onPlayerNameBlur(player.id, playerIndex)}
+                        onBlur={() => {
+                          const previous = nameBeforeEdit.current[player.id];
+                          if (!player.name.trim() && previous?.trim()) {
+                            // nothing real was typed: bring back the earlier name
+                            onPlayerNameChange(player.id, previous);
+                          } else {
+                            onPlayerNameBlur(player.id, playerIndex);
+                          }
+                        }}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter') e.currentTarget.blur();
                         }}
