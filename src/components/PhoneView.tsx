@@ -278,8 +278,8 @@ export function PhoneView({
               : isGameFinished
               ? 'Final standings'
               : bidding
-              ? 'Place your bids'
-              : 'Actual wins'}
+              ? 'Enter your bids'
+              : 'Enter actual wins'}
           </h1>
         </div>
         <button
