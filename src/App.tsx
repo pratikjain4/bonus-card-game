@@ -58,10 +58,39 @@ import { ConfirmModal } from './components/ConfirmModal';
 import { BentoDashboard } from './components/BentoDashboard';
 import { PlayerNameInput } from './components/PlayerNameInput';
 import { BentoStepper } from './components/BentoStepper';
+import { PhoneView } from './components/PhoneView';
 
 const STORAGE_KEY = 'bonus-card-game-v1';
 
 type ViewMode = 'bento' | 'table';
+
+// Narrow screens, or a touch phone held sideways (short and wide), always get
+// the Phone layout. There is no manual switch: it follows the screen size live.
+const PHONE_QUERY =
+  '(max-width: 600px), (max-height: 500px) and (pointer: coarse)';
+
+function usePhoneScreen(): boolean {
+  const [isPhone, setIsPhone] = useState<boolean>(() => {
+    try {
+      return window.matchMedia(PHONE_QUERY).matches;
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    let mql: MediaQueryList;
+    try {
+      mql = window.matchMedia(PHONE_QUERY);
+    } catch {
+      return;
+    }
+    const onChange = () => setIsPhone(mql.matches);
+    onChange();
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
+  return isPhone;
+}
 
 interface SavedState {
   players: Player[];
@@ -120,6 +149,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState<ViewMode>(
     () => initial?.viewMode ?? 'bento',
   );
+  const isPhone = usePhoneScreen();
   const [isDemoGame, setIsDemoGame] = useState<boolean>(
     () => initial?.demoGame ?? false,
   );
@@ -259,7 +289,7 @@ export default function App() {
     const raf = window.requestAnimationFrame(() => {
       const winners = Array.from(
         document.querySelectorAll<HTMLElement>(
-          '.standing-card.is-leader, .bento-leader-row.is-leader',
+          '.standing-card.is-leader, .bento-leader-row.is-leader, .ph-leader-row.is-leader',
         ),
       );
       setBursts(
@@ -728,9 +758,24 @@ export default function App() {
     playChime(); // new game started
   };
 
+  const handleToggleSound = () => {
+    const next = !soundOn;
+    setSoundEnabled(next); // inside the click, so the browser allows audio
+    setSoundOn(next);
+    if (next) playChime();
+  };
+
+  const handleToggleDark = () => {
+    const root = document.documentElement;
+    root.classList.add('theme-anim');
+    window.setTimeout(() => root.classList.remove('theme-anim'), 550);
+    setDarkMode((d) => !d);
+  };
+
   return (
     <div className={`app-shell ${celebrating ? 'is-celebrating' : ''}`}>
       <Confetti active={celebrating} bursts={bursts} />
+      {!isPhone && (
       <header className="topbar">
         <div className="topbar-inner">
           <div className="brand">
@@ -889,7 +934,33 @@ export default function App() {
           </div>
         </div>
       </header>
+      )}
 
+      {isPhone ? (
+        <PhoneView
+          players={players}
+          rounds={rounds}
+          roundSummaries={roundSummaries}
+          rankedLeaderboard={leaderboard.seated}
+          activeRoundIndex={activeRoundIndex}
+          startingDealerIndex={0}
+          isGameFinished={isGameFinished}
+          namesLocked={namesLocked}
+          darkMode={darkMode}
+          soundOn={soundOn}
+          onPlayerNameChange={handlePlayerNameChange}
+          onPlayerNameBlur={handlePlayerNameBlur}
+          onCellValueChange={handleCellValueChange}
+          onStartRound={handleStartRound}
+          onCompleteRound={handleCompleteRound}
+          onUnlockBids={handleUnlockBids}
+          onPlayerCountChange={handlePlayerCountChange}
+          onNewGame={handleNewGame}
+          onToggleSound={handleToggleSound}
+          onToggleDark={handleToggleDark}
+          onSaveResults={() => downloadResultsImage(players, rounds, isDemoGame)}
+        />
+      ) : (
       <main className="main-content">
         {/* Winner Banner when all rounds are completed */}
         {isGameFinished && leaderboard.topScore > 0 && (
@@ -1631,6 +1702,7 @@ export default function App() {
           </>
         )}
       </main>
+      )}
 
       <ConfirmModal
         open={pendingPlayerCount !== null}
