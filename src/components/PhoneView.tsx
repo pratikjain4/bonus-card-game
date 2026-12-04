@@ -907,7 +907,11 @@ export function PhoneView({
               New game
             </button>
 
-            <p className="ph-version">{VERSION_LABEL}</p>
+            <p className="ph-version">
+              &copy; {new Date().getFullYear()} Bonus Card Game by PJ4
+              <br />
+              {VERSION_LABEL}
+            </p>
           </div>
         </div>
       )}

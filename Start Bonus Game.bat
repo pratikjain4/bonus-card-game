@@ -1,5 +1,5 @@
 @echo off
-title Bonus Card Game Scorekeeper
+title Bonus Card Game
 cd /d "%~dp0"
 
 where node >nul 2>nul

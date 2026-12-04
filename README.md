@@ -1,4 +1,4 @@
-# Bonus — Card Game Scorekeeper
+# Bonus Card Game
 
 A modern web app for tracking scores in the **Bonus** card game (4–7 players, 52-card deck).
 

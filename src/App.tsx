@@ -1748,7 +1748,7 @@ export default function App() {
 
       {!isPhone && (
         <footer className="app-footer">
-          <span>&copy; {new Date().getFullYear()} Bonus Card Game Scorekeeper by PJ4</span>
+          <span>&copy; {new Date().getFullYear()} Bonus Card Game by PJ4</span>
           <span className="app-footer-sep" aria-hidden="true">&middot;</span>
           <span>Your game is saved only in this browser</span>
           <span className="app-footer-sep" aria-hidden="true">&middot;</span>
