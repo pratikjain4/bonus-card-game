@@ -34,6 +34,7 @@ import {
   RoundSummary,
 } from '../game/bonusRules';
 import { useWakeLock } from '../game/useWakeLock';
+import { VERSION_LABEL } from '../version';
 import '../phone.css';
 
 interface RankedPlayer extends PlayerStats {
@@ -905,6 +906,8 @@ export function PhoneView({
               <RotateCcw size={16} />
               New game
             </button>
+
+            <p className="ph-version">{VERSION_LABEL}</p>
           </div>
         </div>
       )}

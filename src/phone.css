@@ -1003,3 +1003,11 @@ body:has(.ph-root) {
 .ph-chip.is-lead {
   background: var(--ph-gold-row);
 }
+
+/* version stamp at the bottom of the menu sheet */
+.ph-version {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 11px;
+  color: var(--text-muted);
+}

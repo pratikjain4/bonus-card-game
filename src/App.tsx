@@ -52,6 +52,7 @@ import { downloadResultsImage } from './game/resultsImage';
 import { demoStep } from './game/demo';
 import { playAlert, playChime, playSuccess, setSoundEnabled } from './game/sound';
 import { pickDemoNames } from './game/demoNames';
+import { VERSION_LABEL } from './version';
 import { Confetti, type ConfettiBurst } from './components/Confetti';
 import { CountUp } from './components/CountUp';
 import { ConfirmModal } from './components/ConfirmModal';
@@ -1744,6 +1745,16 @@ export default function App() {
         }}
         onCancel={() => setConfirmNewGameOpen(false)}
       />
+
+      {!isPhone && (
+        <footer className="app-footer">
+          <span>&copy; {new Date().getFullYear()} Bonus Card Game Scorekeeper by PJ4</span>
+          <span className="app-footer-sep" aria-hidden="true">&middot;</span>
+          <span>Your game is saved only in this browser</span>
+          <span className="app-footer-sep" aria-hidden="true">&middot;</span>
+          <span className="app-footer-version" title="Version running">{VERSION_LABEL}</span>
+        </footer>
+      )}
     </div>
   );
 }
