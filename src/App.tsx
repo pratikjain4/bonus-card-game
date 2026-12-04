@@ -146,9 +146,9 @@ export default function App() {
   const [darkMode, setDarkMode] = useState<boolean>(
     () => initial?.darkMode ?? false,
   );
-  const [viewMode, setViewMode] = useState<ViewMode>(
-    () => initial?.viewMode ?? 'bento',
-  );
+  // Always open in the Classic view; the saved choice is ignored. The toggle still works
+  // during a session.
+  const [viewMode, setViewMode] = useState<ViewMode>('table');
   const isPhone = usePhoneScreen();
   const [isDemoGame, setIsDemoGame] = useState<boolean>(
     () => initial?.demoGame ?? false,
