@@ -18,6 +18,8 @@ interface BentoStepperProps {
   hideLabel?: boolean;
   compact?: boolean;
   disabled?: boolean;
+  /** Show the value as a plain box (no -/+ buttons or picker). */
+  readOnly?: boolean;
   valueRef?: (el: HTMLButtonElement | null) => void;
   onTab?: (shiftKey: boolean) => boolean;
   /** A number that cannot be chosen (greyed out in the picker, skipped by the steppers). */
@@ -41,6 +43,7 @@ export function BentoStepper({
   hideLabel = false,
   compact = false,
   disabled = false,
+  readOnly = false,
   valueRef,
   onTab,
   blockedValue = null,
@@ -144,6 +147,32 @@ export function BentoStepper({
     if (disabled || nextUp === null) return;
     onChange(nextUp);
   };
+
+  if (readOnly) {
+    return (
+      <div
+        className={`bento-stepper-group ${isEstimate ? 'is-estimate' : ''} ${
+          compact ? 'is-compact' : ''
+        } is-readonly`}
+      >
+        {!hideLabel && <span className="bento-stepper-label">{label}</span>}
+        <div
+          className={`bento-stepper-pill is-readonly ${
+            isDealer ? 'is-dealer-pill' : ''
+          }`}
+          role="img"
+          aria-label={`${ariaLabel}: ${value === null ? 'none' : value}`}
+        >
+          <span className="bento-static-val mono">{value === null ? '—' : value}</span>
+          {isDealer && (
+            <span className="dealer-mini-badge" title="Dealer for this round">
+              D
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div

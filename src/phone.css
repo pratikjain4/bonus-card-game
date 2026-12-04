@@ -238,11 +238,6 @@ body:has(.ph-root) {
   box-shadow: 0 0 0 1px var(--accent-primary);
 }
 
-.ph-row.is-hook {
-  background: var(--warning-bg);
-  border-color: var(--warning-border);
-}
-
 .ph-row-main {
   flex: 1;
   min-width: 0;
@@ -283,10 +278,6 @@ body:has(.ph-root) {
   font-size: 12px;
   font-weight: 600;
   color: var(--text-secondary);
-}
-
-.ph-row-note.is-warn {
-  color: var(--warning-text);
 }
 
 .ph-score {

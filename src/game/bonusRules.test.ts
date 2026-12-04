@@ -18,6 +18,8 @@ import {
   getRoundRobinPlayers,
   getRoundSummary,
   getRoundTargetCount,
+  availableColorsFor,
+  PLAYER_COLORS,
   getStartingCards,
   isExactEstimateHit,
   isRoundDisabled,
@@ -386,5 +388,16 @@ describe('totals, bonuses and the podium', () => {
     const secondTie = [60, 50, 50, 20];
     expect(getMedalTier(50, secondTie)).toBe('silver');
     expect(getMedalTier(20, secondTie)).toBeNull();
+  });
+});
+
+describe('player color choice',()=>{
+  it('offers 12 colors and hides the ones other players hold',()=>{
+    expect(PLAYER_COLORS).toHaveLength(12);
+    const players=createDefaultPlayers(4);
+    const free=availableColorsFor(players,players[0].id);
+    expect(free).toHaveLength(9);
+    expect(free).toContain(players[0].color);
+    for(const other of players.slice(1)) expect(free).not.toContain(other.color);
   });
 });

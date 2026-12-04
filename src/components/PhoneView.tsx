@@ -20,6 +20,7 @@ import {
 import {
   calculateRoundScore,
   canDealerBid,
+  availableColorsFor,
   getActualMax,
   getActualsHint,
   getBidHint,
@@ -35,6 +36,7 @@ import {
 } from '../game/bonusRules';
 import { useWakeLock } from '../game/useWakeLock';
 import { VERSION_LABEL } from '../version';
+import { ColorPicker } from './ColorPicker';
 import '../phone.css';
 
 interface RankedPlayer extends PlayerStats {
@@ -55,6 +57,7 @@ export interface PhoneViewProps {
   darkMode: boolean;
   soundOn: boolean;
   onPlayerNameChange: (playerId: string, name: string) => void;
+  onPlayerColorChange: (playerId: string, color: string) => void;
   onPlayerNameBlur: (playerId: string, fallbackIndex: number) => void;
   onCellValueChange: (
     roundIndex: number,
@@ -166,6 +169,7 @@ export function PhoneView({
   darkMode,
   soundOn,
   onPlayerNameChange,
+  onPlayerColorChange,
   onPlayerNameBlur,
   onCellValueChange,
   onStartRound,
@@ -397,13 +401,15 @@ export function PhoneView({
                 <div
                   key={player.id}
                   className={`ph-row ${isDealer ? 'is-dealer' : ''} ${
-                    blocked !== null && isDealer ? 'is-hook' : ''
-                  } ${isTurn ? 'is-turn' : ''}`}
+                    isTurn ? 'is-turn' : ''
+                  }`}
                 >
-                  <span
-                    className="ph-dot is-big"
-                    style={{ background: player.color }}
-                    aria-hidden="true"
+                  <ColorPicker
+                    color={player.color}
+                    options={availableColorsFor(players, player.id)}
+                    onChange={(c) => onPlayerColorChange(player.id, c)}
+                    dotClassName="ph-dot is-big"
+                    label={`Change color for ${display}`}
                   />
                   <div className="ph-row-main">
                     {namesLocked ? (
@@ -446,13 +452,7 @@ export function PhoneView({
                       />
                     )}
                     {note && (
-                      <span
-                        className={`ph-row-note ${
-                          isDealer && blocked !== null ? 'is-warn' : ''
-                        }`}
-                      >
-                        {note}
-                      </span>
+                      <span className="ph-row-note">{note}</span>
                     )}
                   </div>
 

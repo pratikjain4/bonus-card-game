@@ -706,8 +706,8 @@ tfoot .col-count {
 
 .player-sub-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px;
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
   align-items: center;
   font-size: 0.68rem;
   font-weight: 600;
@@ -821,7 +821,8 @@ tfoot .col-count {
 
 .cell-split {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
+  /* estimate, actual and points sit in three equal columns (matches the header) */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
   align-items: stretch;
 }
@@ -831,10 +832,8 @@ tfoot .col-count {
 }
 
 .inputs-stack {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 5px;
-  align-items: center;
+  /* its two steppers/boxes become the first two columns of .cell-split */
+  display: contents;
 }
 
 .input-pill {
@@ -3299,4 +3298,99 @@ textarea,
 }
 .app-footer-sep {
   opacity: 0.6;
+}
+
+/* ===== Player color picker ===== */
+.color-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  margin: -4px;
+  border: 0;
+  background: none;
+  border-radius: 50%;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.color-pick-btn:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
+}
+.color-pop {
+  position: fixed;
+  z-index: 1000;
+  padding: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow:
+    0 2px 4px rgba(15, 23, 42, 0.1),
+    0 12px 28px -4px rgba(15, 23, 42, 0.28),
+    0 24px 48px -12px rgba(15, 23, 42, 0.25);
+}
+.color-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 34px);
+  gap: 10px;
+}
+.color-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 0;
+  cursor: pointer;
+  box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.15), 0 2px 5px rgba(15, 23, 42, 0.3);
+}
+.color-swatch:hover {
+  transform: scale(1.08);
+}
+.color-swatch.is-selected {
+  box-shadow: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--text-primary);
+}
+
+/* player color dot beside names inside the Bento round cards */
+.bento-player-dot.is-small {
+  width: 12px;
+  height: 12px;
+}
+.bento-player-row-name,
+.bento-chip-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* estimate shown as a plain box once play has started (same look as the points box) */
+.bento-stepper-pill.is-readonly,
+.bento-stepper-group.is-compact .bento-stepper-pill.is-readonly {
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 38px;
+  min-width: 38px;
+  max-width: 38px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-subtle);
+}
+.bento-stepper-pill.is-readonly.is-dealer-pill,
+.bento-stepper-group.is-compact .bento-stepper-pill.is-readonly.is-dealer-pill {
+  border-style: dashed;
+  border-color: var(--accent-indigo);
+}
+.bento-static-val {
+  font-weight: 800;
+  font-size: 1rem;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+/* estimate, actual and points boxes share one size */
+.cell-split .cell-score-box {
+  width: 38px;
+  height: 34px;
+  align-self: center;
+  justify-self: center;
 }

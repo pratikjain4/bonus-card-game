@@ -15,16 +15,21 @@ export interface Player {
 // For N players we take evenly spaced entries so any two players differ a lot.
 export const PLAYER_COLORS = [
   '#dc2626', // red
+  '#ea580c', // orange
   '#d97706', // amber
   '#4d9e0e', // green
+  '#16a34a', // emerald
   '#0d9488', // teal
+  '#0891b2', // cyan
   '#3b82f6', // blue
+  '#6366f1', // indigo
   '#a855f7', // purple
+  '#c026d3', // magenta
   '#db2777', // pink
 ];
 
 // Hue (degrees) of each entry in PLAYER_COLORS, used to keep players far apart.
-const PLAYER_COLOR_HUES = [0, 32, 94, 175, 217, 271, 333];
+const PLAYER_COLOR_HUES = [0, 21, 32, 94, 142, 175, 192, 217, 239, 271, 292, 333];
 
 function minHueGap(indices: number[]): number {
   let best = 360;
@@ -71,6 +76,14 @@ function pickContrastingColors(count: number): string[] {
 export function recolorPlayers(players: Player[]): Player[] {
   const colors = pickContrastingColors(players.length);
   return players.map((p, i) => ({ ...p, color: colors[i] }));
+}
+
+/** Colors from the palette that no other player has taken (the player's own stays available). */
+export function availableColorsFor(players: Player[], playerId: string): string[] {
+  const taken = new Set(
+    players.filter((p) => p.id !== playerId && p.color).map((p) => p.color),
+  );
+  return PLAYER_COLORS.filter((c) => !taken.has(c));
 }
 
 /** Recolors only if colors are missing or from an older palette (old saves). */

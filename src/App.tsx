@@ -25,6 +25,7 @@ import {
   canDealerBid,
   createDefaultPlayers,
   recolorPlayers,
+  availableColorsFor,
   withPlayerColors,
   createEmptyRounds,
   DEFAULT_CONFIG,
@@ -52,6 +53,7 @@ import { downloadResultsImage } from './game/resultsImage';
 import { demoStep } from './game/demo';
 import { playAlert, playChime, playSuccess, setSoundEnabled } from './game/sound';
 import { pickDemoNames } from './game/demoNames';
+import { ColorPicker } from './components/ColorPicker';
 import { VERSION_LABEL } from './version';
 import { Confetti, type ConfettiBurst } from './components/Confetti';
 import { CountUp } from './components/CountUp';
@@ -381,6 +383,12 @@ export default function App() {
     }
 
     applyPlayerCountChange(nextCount);
+  };
+
+  const handlePlayerColorChange = (playerId: string, color: string) => {
+    setPlayers((prev) =>
+      prev.map((p) => (p.id === playerId ? { ...p, color } : p)),
+    );
   };
 
   const handlePlayerNameChange = (playerId: string, name: string) => {
@@ -753,7 +761,6 @@ export default function App() {
       setConfirmNewGameOpen(true);
       return;
     }
-    setPlayers((prev) => recolorPlayers(prev));
     setRounds(createEmptyRounds(players, DEFAULT_CONFIG));
     setIsDemoGame(false);
     playChime(); // new game started
@@ -950,6 +957,7 @@ export default function App() {
           darkMode={darkMode}
           soundOn={soundOn}
           onPlayerNameChange={handlePlayerNameChange}
+          onPlayerColorChange={handlePlayerColorChange}
           onPlayerNameBlur={handlePlayerNameBlur}
           onCellValueChange={handleCellValueChange}
           onStartRound={handleStartRound}
@@ -1012,6 +1020,7 @@ export default function App() {
             isGameFinished={isGameFinished}
             namesLocked={namesLocked}
             onPlayerNameChange={handlePlayerNameChange}
+            onPlayerColorChange={handlePlayerColorChange}
             onPlayerNameBlur={handlePlayerNameBlur}
             onNameEnter={() => focusFirstBidder(activeRoundIndex)}
             onCellValueChange={handleCellValueChange}
@@ -1044,10 +1053,12 @@ export default function App() {
                       }`}
                     >
                       <div className="standing-left">
-                        <span
-                          className="player-dot-sm"
-                          style={{ background: item.player.color }}
-                          aria-hidden="true"
+                        <ColorPicker
+                          color={item.player.color}
+                          options={availableColorsFor(players, item.player.id)}
+                          onChange={(c) => handlePlayerColorChange(item.player.id, c)}
+                          dotClassName="player-dot-sm"
+                          label={`Change color for ${item.player.name.trim() || `Player ${item.index + 1}`}`}
                         />
                         {(isLeader || medal) && (
                           <div
@@ -1360,6 +1371,9 @@ export default function App() {
                                     summary.isStarted ||
                                     (isDealer && !dealerAllowedToBid)
                                   }
+                                  readOnly={
+                                    summary.isStarted && entry.estimate !== null
+                                  }
                                   max={summary.targetCount}
                                   value={entry.estimate}
                                   ariaLabel={`${
@@ -1398,6 +1412,7 @@ export default function App() {
                                     !summary.isStarted ||
                                     summary.isRoundComplete
                                   }
+                                  readOnly={summary.isRoundComplete && entry.actual !== null}
                                   max={getActualMax(summary, entry.actual)}
                                   value={entry.actual}
                                   ariaLabel={`${
@@ -1714,9 +1729,7 @@ export default function App() {
         }
         message={
           pendingPlayerCount !== null
-            ? `Changing from ${players.length} to ${pendingPlayerCount} players will clear all existing player names, scores, and estimates and start a new ${getStartingCards(
-                pendingPlayerCount,
-              )}-card game. Do you want to continue?`
+            ? `Changing from ${players.length} to ${pendingPlayerCount} players will clear all existing player names and scores. Do you want to continue?`
             : ''
         }
         confirmLabel="Yes, Clear & Switch"
@@ -1737,7 +1750,6 @@ export default function App() {
         confirmLabel="Yes, Clear Scores"
         cancelLabel="No, Keep Current"
         onConfirm={() => {
-          setPlayers((prev) => recolorPlayers(prev));
           setRounds(createEmptyRounds(players, DEFAULT_CONFIG));
           setIsDemoGame(false);
           setConfirmNewGameOpen(false);

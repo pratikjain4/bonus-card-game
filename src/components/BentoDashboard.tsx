@@ -15,6 +15,7 @@ import {
 import {
   calculateRoundScore,
   canDealerBid,
+  availableColorsFor,
   getDealerIndexForRound,
   getRoundRobinPlayers,
   getNextBidderIndex,
@@ -30,6 +31,7 @@ import {
   RoundSummary,
   getMedalTier,
 } from '../game/bonusRules';
+import { ColorPicker } from './ColorPicker';
 import { BentoStepper } from './BentoStepper';
 import { CountUp } from './CountUp';
 import { PlayerNameInput } from './PlayerNameInput';
@@ -52,6 +54,7 @@ interface BentoDashboardProps {
   celebrating?: boolean;
   namesLocked: boolean;
   onPlayerNameChange: (playerId: string, name: string) => void;
+  onPlayerColorChange: (playerId: string, color: string) => void;
   onPlayerNameBlur: (playerId: string, fallbackIndex: number) => void;
   onNameEnter?: () => void;
   onCellValueChange: (
@@ -89,6 +92,7 @@ export function BentoDashboard({
   celebrating = false,
   namesLocked,
   onPlayerNameChange,
+  onPlayerColorChange,
   onPlayerNameBlur,
   onNameEnter,
   onCellValueChange,
@@ -264,10 +268,14 @@ export function BentoDashboard({
                   }`}
                 >
                   <div className="bento-leader-left">
-                    <span
-                      className="bento-player-dot"
-                      style={{ background: item.player.color }}
-                      aria-hidden="true"
+                    <ColorPicker
+                      color={item.player.color}
+                      options={availableColorsFor(players, item.player.id)}
+                      onChange={(c) => onPlayerColorChange(item.player.id, c)}
+                      dotClassName="bento-player-dot"
+                      label={`Change color for ${
+                        item.player.name.trim() || `Player ${item.index + 1}`
+                      }`}
                     />
                     <span className="bento-rank-slot">
                       {isLeader ? (
@@ -735,6 +743,11 @@ export function BentoDashboard({
                     return (
                       <div key={player.id} className="bento-summary-chip">
                         <span className="bento-chip-name">
+                          <span
+                            className="bento-player-dot is-small"
+                            style={{ background: player.color }}
+                            aria-hidden="true"
+                          />
                           {player.name.trim() || `Player ${pIdx + 1}`}
                         </span>
                         <span
@@ -807,6 +820,11 @@ export function BentoDashboard({
                             } ${isTurn ? 'is-turn' : ''} ${livePhase}`}
                           >
                             <div className="bento-player-row-name">
+                              <span
+                                className="bento-player-dot is-small"
+                                style={{ background: player.color }}
+                                aria-hidden="true"
+                              />
                               <span>{displayName}</span>
                               {isTurn && (
                                 <span
@@ -831,6 +849,9 @@ export function BentoDashboard({
                                 label="Estimate"
                                 isEstimate
                                 disabled={estDisabled}
+                                readOnly={
+                                  summary.isStarted && entry.estimate !== null
+                                }
                                 blockedValue={getBlockedBid(round, players, player.id)}
                                 max={summary.targetCount}
                                 value={entry.estimate}
@@ -863,6 +884,7 @@ export function BentoDashboard({
                                 disabled={
                                   isLocked || !summary.isStarted || isCompleted
                                 }
+                                readOnly={summary.isRoundComplete && entry.actual !== null}
                                 max={getActualMax(summary, entry.actual)}
                                 value={entry.actual}
                                 ariaLabel={`${displayName} Game of ${round.cards} Actual Wins`}
