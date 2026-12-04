@@ -30,9 +30,9 @@ if not exist "node_modules" (
 )
 
 echo.
-echo  Starting Bonus Card Game at http://localhost:5173/
+echo  Starting Bonus Card Game at http://localhost:4800/
 echo  Keep this window open while playing. Press Ctrl+C or close it when done.
 echo.
-start "" http://localhost:5173/
-call npm run dev -- --port 5173
+start "" http://localhost:4800/
+call npm run dev -- --port 4800
 pause

@@ -20,7 +20,7 @@ A modern web app for tracking scores in the **Bonus** card game (4–7 players, 
    - Run the installer and click **Next** until it finishes.
 2. **Start the app:**
    - Open this folder and double-click **`Start Bonus Game.bat`**.
-   - On the very first run, it will automatically install dependencies (~15 seconds) and then open **http://localhost:5173/** in your browser.
+   - On the very first run, it will automatically install dependencies (~15 seconds) and then open **http://localhost:4800/** in your browser.
    - Keep the black command window open while you play; close it when you are done.
 
 > **Tip for sharing via email or chat:** Use **`bonus-card-game.zip`** (or zip this folder *without* `node_modules`). Whoever receives it just unzips it, installs Node.js once if needed, and double-clicks **`Start Bonus Game.bat`**.
@@ -35,7 +35,7 @@ A modern web app for tracking scores in the **Bonus** card game (4–7 players, 
    npm install
    npm run dev
    ```
-3. Open the link printed in the terminal (usually **http://localhost:5173/**) in your browser.
+3. Open the link printed in the terminal (usually **http://localhost:4800/**) in your browser.
 
 ---
 
