@@ -465,7 +465,10 @@ body {
 .standing-name-wrap:hover .standing-edit-icon,
 .standing-name-wrap:focus-within .standing-edit-icon {
   opacity: 1;
-  color: var(--accent-primary);
+  color: #1d4ed8;
+}
+[data-theme='dark'] .bento-stepper-pill.is-done .bento-step-btn:hover:not(:disabled) {
+  color: #bfdbfe;
 }
 
 .standing-sub {
@@ -2076,15 +2079,22 @@ tfoot .col-count {
   border: none;
   background: transparent;
   color: var(--text-secondary);
+  padding: 0;
+  overflow: visible;
+  line-height: 1;
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: background-color 0.12s ease, color 0.12s ease;
+  transition: color 0.12s ease, transform 0.12s ease;
 }
 
 .bento-step-btn:hover:not(:disabled) {
-  background: var(--bg-surface-hover);
-  color: var(--text-primary);
+  color: var(--accent-primary);
+  transform: scale(1.35);
+  font-weight: 800;
+}
+.bento-step-btn:active:not(:disabled) {
+  transform: scale(1.1);
 }
 
 .bento-step-btn:disabled {
@@ -2990,6 +3000,7 @@ html.theme-anim *::after {
 }
 .bento-stepper-pill.is-done .bento-step-btn:hover:not(:disabled) {
   opacity: 1;
+  color: var(--accent-primary);
 }
 
 /* Whole player cell gets a light-blue wash once that player's bid / actual is in */
@@ -3101,13 +3112,17 @@ textarea,
    stay inside their box instead of the + poking out of the edge. */
 .bento-stepper-group.is-compact .bento-step-btn {
   width: auto;
-  flex: 0 1 20px;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  flex: 0 1 22px;
   min-width: 12px;
 }
 .bento-stepper-group.is-compact .bento-step-val {
   width: auto;
   flex: 0 1 22px;
   min-width: 14px;
+  line-height: 1;
+  padding: 2px;
 }
 
 /* Totals row: the total in its box, with the bonus count beside it (smaller, outside the box) */
