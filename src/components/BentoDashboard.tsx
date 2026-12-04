@@ -272,6 +272,7 @@ export function BentoDashboard({
                       color={item.player.color}
                       options={availableColorsFor(players, item.player.id)}
                       onChange={(c) => onPlayerColorChange(item.player.id, c)}
+                      disabled={namesLocked}
                       dotClassName="bento-player-dot"
                       label={`Change color for ${
                         item.player.name.trim() || `Player ${item.index + 1}`
@@ -548,15 +549,17 @@ export function BentoDashboard({
                   <h3 className="bento-round-title">
                     Game of {round.cards}
                     {round.cards === 0 && (
-                      <span className="bento-blind-tag">1 blind</span>
+                      <span className="bento-blind-tag">Blind Guess</span>
                     )}
                   </h3>
-                  {isExpanded && isCompleted && (
-                    <span className="bento-blind-tag">Read-only</span>
+                  {isCompleted && (
+                    <span className="bento-blind-tag">Round Completed</span>
                   )}
                   {isExpanded && !isLocked && !isCompleted && (() => {
                     const ah = getActualsHint(summary, players.length);
                     const bidding = !summary.isStarted;
+                    // no running "Bids N ≠ X" tag while bidding; only the actuals tally during play
+                    if (bidding) return null;
                     const pct = bidding
                       ? (summary.estimatesEntered / Math.max(1, players.length)) * 100
                       : Math.min(100, (ah.total / Math.max(1, ah.target)) * 100);
@@ -578,21 +581,10 @@ export function BentoDashboard({
                         role="status"
                         aria-live="polite"
                       >
-                        {bidding
-                          ? `Bids ${
-                              summary.estimatesEntered === 0
-                                ? '—'
-                                : summary.estimateSum
-                            } ≠ ${summary.targetCount}`
-                          : `Actuals ${ah.total} / ${ah.target}`}
+                        {`Actuals ${ah.total} / ${ah.target}`}
                       </span>
                     );
                   })()}
-                  {!isExpanded && summary.estimatesEntered > 0 && (
-                    <span className="bento-round-bids-mini mono">
-                      Bids {summary.estimateSum} (≠ {summary.targetCount})
-                    </span>
-                  )}
                 </div>
 
                 {isExpanded && !isLocked && !isCompleted && (

@@ -10,10 +10,12 @@ interface ColorPickerProps {
   /** class of the colored dot shown on the button */
   dotClassName: string;
   label: string;
+  /** Locked: shows the color but cannot be changed. */
+  disabled?: boolean;
 }
 
 /** A color dot that opens a small 3-column grid of the colors still free. */
-export function ColorPicker({ color, options, onChange, dotClassName, label }: ColorPickerProps) {
+export function ColorPicker({ color, options, onChange, dotClassName, label, disabled = false }: ColorPickerProps) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -52,6 +54,17 @@ export function ColorPicker({ color, options, onChange, dotClassName, label }: C
       window.removeEventListener('scroll', dismiss, true);
     };
   }, [open]);
+
+  if (disabled) {
+    return (
+      <span
+        className={dotClassName}
+        style={{ background: color }}
+        title="Colors are locked once the game has started"
+        aria-hidden="true"
+      />
+    );
+  }
 
   return (
     <>

@@ -1,3 +1,4 @@
+import { VERSION_LABEL } from '../version';
 import {
   calculateRoundScore,
   getMedalTier,
@@ -120,7 +121,8 @@ export function renderResultsImage(
   const baseH =
     titleH + cardH + 30 + headH + rounds.length * rowH + rowH + PAD + 24;
   const chartPageH = 720;
-  const H = baseH + chartPageH;
+  const footerH = 44;
+  const H = baseH + chartPageH + footerH;
 
   const canvas = document.createElement('canvas');
   canvas.width = W * SCALE;
@@ -530,8 +532,25 @@ export function renderResultsImage(
   ctx.fillText(
     'Each line is a player’s running total after every finished round; the winner’s line is a little thicker.',
     PAD,
-    H - 18,
+    H - footerH - 18,
   );
+
+  // app footer
+  ctx.strokeStyle = '#e2e8f0';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(PAD, H - footerH);
+  ctx.lineTo(W - PAD, H - footerH);
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = `500 13px ${FONT}`;
+  ctx.fillText(
+    `© ${new Date().getFullYear()} Bonus Card Game by PJ4 · ${VERSION_LABEL}`,
+    W / 2,
+    H - 16,
+  );
+  ctx.textAlign = 'left';
 
   return canvas.toDataURL('image/png');
 }

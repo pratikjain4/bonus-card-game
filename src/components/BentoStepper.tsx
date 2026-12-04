@@ -20,6 +20,8 @@ interface BentoStepperProps {
   disabled?: boolean;
   /** Show the value as a plain box (no -/+ buttons or picker). */
   readOnly?: boolean;
+  /** Tooltip shown while disabled (overrides the default hint). */
+  disabledHint?: string;
   valueRef?: (el: HTMLButtonElement | null) => void;
   onTab?: (shiftKey: boolean) => boolean;
   /** A number that cannot be chosen (greyed out in the picker, skipped by the steppers). */
@@ -44,6 +46,7 @@ export function BentoStepper({
   compact = false,
   disabled = false,
   readOnly = false,
+  disabledHint,
   valueRef,
   onTab,
   blockedValue = null,
@@ -211,7 +214,9 @@ export function BentoStepper({
           className={`bento-step-val mono ${value === null ? 'is-empty' : ''}`}
           title={
             disabled
-              ? label === 'Actual'
+              ? disabledHint
+                ? disabledHint
+                : label === 'Actual'
                 ? 'Click Play after all estimates to enter actuals'
                 : 'Estimates locked'
               : 'Type a number or click to pick'

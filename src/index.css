@@ -2862,8 +2862,7 @@ html.theme-anim *::after {
 /* ===== Live "Actual total" + why Next Round is disabled ===== */
 /* classic Count cell while a round is played: Actuals figure + progress bar + one button.
    The active row keeps the same height in every phase, so the table never changes size. */
-.round-row.is-active-round .count-box,
-.round-row.is-tall-row .count-box {
+.round-row.is-active-round .count-box {
   min-height: 78px;
   justify-content: center;
 }
@@ -3393,4 +3392,80 @@ textarea,
   height: 34px;
   align-self: center;
   justify-self: center;
+}
+
+/* round winner shown in the Status column of finished rounds */
+.round-winner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  width: 100%;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.round-winner-dots {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.round-winner-dots .player-dot-sm {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+}
+.round-winner-dots .player-dot-sm + .player-dot-sm {
+  margin-left: -4px;
+}
+.round-winner-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.round-winner-pts {
+  flex-shrink: 0;
+  font-weight: 800;
+  color: var(--success-text);
+}
+
+/* Start Game button at the left of the progress bar */
+.game-progress {
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+}
+.game-progress-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.start-game-btn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--accent-primary);
+  border-radius: 10px;
+  background: var(--accent-primary);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.8rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.start-game-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.start-game-btn:disabled,
+.start-game-btn.is-started {
+  background: var(--bg-surface-subtle);
+  border-color: var(--border-subtle);
+  color: var(--text-muted);
+  cursor: default;
 }

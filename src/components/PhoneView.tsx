@@ -408,6 +408,7 @@ export function PhoneView({
                     color={player.color}
                     options={availableColorsFor(players, player.id)}
                     onChange={(c) => onPlayerColorChange(player.id, c)}
+                    disabled={namesLocked}
                     dotClassName="ph-dot is-big"
                     label={`Change color for ${display}`}
                   />

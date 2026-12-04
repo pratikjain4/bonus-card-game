@@ -9,6 +9,7 @@ import {
   FastForward,
   FlaskConical,
   LayoutGrid,
+  Lock,
   Moon,
   Pencil,
   Play,
@@ -104,6 +105,8 @@ interface SavedState {
   sound?: boolean;
   darkMode: boolean;
   viewMode: ViewMode;
+  /** The Start Game button was pressed: names and colors are locked. */
+  started?: boolean;
 }
 
 function loadSavedState(): SavedState | null {
@@ -131,6 +134,7 @@ function loadSavedState(): SavedState | null {
       demoGame: Boolean(parsed.demoGame),
       sound: Boolean(parsed.sound),
       viewMode: parsed.viewMode === 'table' ? 'table' : 'bento',
+      started: Boolean(parsed.started),
     };
   } catch {
     return null;
@@ -152,6 +156,9 @@ export default function App() {
   // Always open in the Classic view; the saved choice is ignored. The toggle still works
   // during a session.
   const [viewMode, setViewMode] = useState<ViewMode>('table');
+  const [gameStarted, setGameStarted] = useState<boolean>(
+    () => initial?.started ?? false,
+  );
   const isPhone = usePhoneScreen();
   const [isDemoGame, setIsDemoGame] = useState<boolean>(
     () => initial?.demoGame ?? false,
@@ -187,13 +194,14 @@ export default function App() {
       sound: soundOn,
       darkMode,
       viewMode,
+      started: gameStarted,
     };
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
       // Ignore storage quota errors
     }
-  }, [players, rounds, darkMode, viewMode, isDemoGame, soundOn]);
+  }, [players, rounds, darkMode, viewMode, isDemoGame, soundOn, gameStarted]);
 
   useEffect(() => {
     setSoundEnabled(soundOn);
@@ -350,9 +358,10 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Names are frozen once any estimate/actual has been entered or a round started.
+  // Names and colors are frozen once Start Game is pressed, or any estimate/actual
+  // has been entered, or a round started.
   const namesLocked =
-    demoRunning || hasAnyRoundData || rounds.some((r) => r.started);
+    gameStarted || demoRunning || hasAnyRoundData || rounds.some((r) => r.started);
 
   const hasCustomPlayerNames = useMemo(
     () =>
@@ -371,6 +380,7 @@ export default function App() {
     setPlayers(nextPlayers);
     setRounds(createEmptyRounds(nextPlayers, DEFAULT_CONFIG));
     setIsDemoGame(false);
+    setGameStarted(false);
   };
 
   const handlePlayerCountChange = (nextCount: number) => {
@@ -763,6 +773,7 @@ export default function App() {
     }
     setRounds(createEmptyRounds(players, DEFAULT_CONFIG));
     setIsDemoGame(false);
+    setGameStarted(false);
     playChime(); // new game started
   };
 
@@ -1057,6 +1068,7 @@ export default function App() {
                           color={item.player.color}
                           options={availableColorsFor(players, item.player.id)}
                           onChange={(c) => handlePlayerColorChange(item.player.id, c)}
+                          disabled={namesLocked}
                           dotClassName="player-dot-sm"
                           label={`Change color for ${item.player.name.trim() || `Player ${item.index + 1}`}`}
                         />
@@ -1158,7 +1170,9 @@ export default function App() {
                       getDealerIndexForRound(activeRoundIndex, 0, players.length),
                     )
                   : null;
-              const status = isGameFinished
+              const status = !namesLocked
+                ? 'Enter player names'
+                : isGameFinished
                 ? 'All rounds complete'
                 : activeSummary?.isPlaying
                 ? `Game of ${cards} · playing`
@@ -1169,6 +1183,21 @@ export default function App() {
                 : `Game of ${cards} · bidding`;
               return (
                 <section className="game-progress" aria-label="Game progress">
+                  <button
+                    type="button"
+                    className={`start-game-btn ${namesLocked ? 'is-started' : ''}`}
+                    disabled={namesLocked}
+                    onClick={() => setGameStarted(true)}
+                    title={
+                      namesLocked
+                        ? 'Player names and colors are locked'
+                        : 'Lock player names and colors and begin'
+                    }
+                  >
+                    {namesLocked ? <Lock size={13} /> : <Play size={13} fill="currentColor" />}
+                    {namesLocked ? 'Game started' : 'Start Game'}
+                  </button>
+                  <div className="game-progress-main">
                   <div className="game-progress-head">
                     <span className="game-progress-title">
                       {isDemoGame ? 'Demo Game progress' : 'Game progress'}
@@ -1190,6 +1219,7 @@ export default function App() {
                       className="game-progress-fill"
                       style={{ width: `${pct}%` }}
                     />
+                  </div>
                   </div>
                 </section>
               );
@@ -1291,10 +1321,6 @@ export default function App() {
                       aria-disabled={rowDisabled}
                       className={`round-row ${
                         isActiveRound ? 'is-active-round' : ''
-                      } ${
-                        isGameFinished && roundIndex === rounds.length - 1
-                          ? 'is-tall-row'
-                          : ''
                       } ${isRedCount ? 'is-danger-row' : ''} ${
                         rowDisabled ? 'is-disabled-row' : ''
                       }`}
@@ -1367,9 +1393,13 @@ export default function App() {
                                   isDealer={isDealer}
                                   blockedValue={getBlockedBid(round, players, player.id)}
                                   disabled={
+                                    !namesLocked ||
                                     rowDisabled ||
                                     summary.isStarted ||
                                     (isDealer && !dealerAllowedToBid)
+                                  }
+                                  disabledHint={
+                                    !namesLocked ? 'Press Start Game first' : undefined
                                   }
                                   readOnly={
                                     summary.isStarted && entry.estimate !== null
@@ -1623,6 +1653,42 @@ export default function App() {
                                 )}
                               </button>
                             </>
+                          ) : summary.isRoundComplete ? (
+                            (() => {
+                              // who scored the most in this round (ties list everyone)
+                              const scored = players.map((pl) => ({
+                                player: pl,
+                                idx: players.indexOf(pl),
+                                pts:
+                                  calculateRoundScore(
+                                    round.entries[pl.id]?.estimate ?? null,
+                                    round.entries[pl.id]?.actual ?? null,
+                                  ) ?? 0,
+                              }));
+                              const best = Math.max(...scored.map((x) => x.pts));
+                              const winners = scored.filter((x) => x.pts === best);
+                              const names = winners
+                                .map((w) => w.player.name.trim() || `Player ${w.idx + 1}`)
+                                .join(' & ');
+                              return (
+                                <div
+                                  className="round-winner"
+                                  title={`Round winner${winners.length > 1 ? 's' : ''}: ${names} (+${best})`}
+                                >
+                                  <span className="round-winner-dots" aria-hidden="true">
+                                    {winners.slice(0, 3).map((w) => (
+                                      <span
+                                        key={w.player.id}
+                                        className="player-dot-sm"
+                                        style={{ background: w.player.color }}
+                                      />
+                                    ))}
+                                  </span>
+                                  <span className="round-winner-name">{names}</span>
+                                  <span className="round-winner-pts mono">+{best}</span>
+                                </div>
+                              );
+                            })()
                           ) : (
                             <>
                               <div className="count-main-row">
@@ -1746,12 +1812,13 @@ export default function App() {
       <ConfirmModal
         open={confirmNewGameOpen}
         title="Start a New Game?"
-        message="This will clear all existing estimates, actual wins, and scores while keeping your player names. Do you want to continue?"
+        message="This will clear all existing scores while keeping your player names. Do you want to continue?"
         confirmLabel="Yes, Clear Scores"
         cancelLabel="No, Keep Current"
         onConfirm={() => {
           setRounds(createEmptyRounds(players, DEFAULT_CONFIG));
           setIsDemoGame(false);
+          setGameStarted(false);
           setConfirmNewGameOpen(false);
           playChime(); // new game started (confirmed)
         }}
