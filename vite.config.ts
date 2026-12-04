@@ -22,7 +22,6 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __APP_COMMIT__: JSON.stringify(commit),
-    __APP_BUILT_AT__: JSON.stringify(new Date().toISOString()),
   },
   server: {
     port: 4800,
