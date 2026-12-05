@@ -227,3 +227,82 @@ describe('wildcard', () => {
     expect(legalCards(s, 1)).toEqual([{ suit: 'S', rank: 2 }]); // holding a spade: must follow, even with wildcards in hand
   });
 });
+
+describe('rules hold for every player count (4–7)', () => {
+  const COUNTS = [4, 5, 6, 7];
+
+  it('rounds go from floor(52/n) cards down to 1, then a blind round', () => {
+    for (const n of COUNTS) {
+      const c = roundCardCounts(n);
+      const top = Math.floor(52 / n);
+      expect(tricksInRound(c[0])).toBe(top);
+      expect(c.slice(0, -1).map(tricksInRound)).toEqual(Array.from({ length: top }, (_, i) => top - i));
+      expect(c[c.length - 1]).toBe(0);
+      expect(tricksInRound(0)).toBe(1);
+    }
+  });
+
+  it('estimating starts left of the dealer, the dealer is last, and only the dealer is restricted', () => {
+    for (const n of COUNTS) for (const cards of roundCardCounts(n)) for (let dealer = 0; dealer < n; dealer++) {
+      let s = dealHand(n, 0, cards, dealer, seeded(n * 100 + cards + dealer));
+      const order: number[] = [];
+      while (s.phase === 'bidding') {
+        order.push(s.turn);
+        if (order.length < n) expect(blockedBid(s, s.turn)).toBeNull();
+        s = placeBid(s, s.turn, legalBids(s, s.turn)[0]);
+      }
+      expect(order).toEqual(Array.from({ length: n }, (_, k) => (dealer + 1 + k) % n));
+      expect(order[n - 1]).toBe(dealer);
+      expect(s.bids.reduce((a: number, b) => a + (b ?? 0), 0)).not.toBe(tricksInRound(cards));
+    }
+  });
+
+  it('the highest estimate (first to estimate on a tie) names the wildcard and leads the first trick', () => {
+    for (const n of COUNTS) for (const cards of roundCardCounts(n)) for (let dealer = 0; dealer < n; dealer++) {
+      let s = dealHand(n, 0, cards, dealer, seeded(n * 7 + cards + dealer));
+      while (s.phase === 'bidding') s = placeBid(s, s.turn, botBid(s, s.turn));
+      expect(s.phase).toBe('wildcard');
+      const order = Array.from({ length: n }, (_, k) => (dealer + 1 + k) % n);
+      const max = Math.max(...(s.bids as number[]));
+      const expected = order.find((p) => s.bids[p] === max)!;
+      expect(s.turn).toBe(expected);
+      const t = chooseWildcard(s, s.turn, 'D');
+      expect(t.phase).toBe('playing');
+      expect(t.trump).toBe('D');
+      expect(t.turn).toBe(expected);
+      expect(t.leader).toBe(expected);
+    }
+  });
+
+  it('follow suit; void players may pass any card or play a wildcard; highest wildcard wins; winner leads next', () => {
+    for (const n of COUNTS) {
+      const cards = Math.floor(52 / n);
+      for (let k = 0; k < 6; k++) {
+        let s = dealHand(n, 0, cards, k % n, seeded(n * 55 + k));
+        while (s.phase === 'bidding') s = placeBid(s, s.turn, botBid(s, s.turn));
+        s = chooseWildcard(s, s.turn, SUITS_FOR_TEST[k % 4]);
+        while (s.phase === 'playing') {
+          while (!isTrickComplete(s)) {
+            const led = s.trick[0]?.card.suit;
+            const legal = legalCards(s, s.turn);
+            const hand = s.hands[s.turn];
+            if (led && hand.some((c) => c.suit === led)) expect(legal.every((c) => c.suit === led)).toBe(true);
+            else expect(legal).toHaveLength(hand.length);
+            s = playCard(s, s.turn, botCard(s, s.turn));
+          }
+          const expectedWinner = trickWinner(s.trick, s.trump);
+          const plays = s.trick;
+          const led = plays[0].card.suit;
+          const wild = plays.filter((p) => p.card.suit === s.trump);
+          const pool = wild.length && s.trump !== led ? wild : plays.filter((p) => p.card.suit === led);
+          expect(expectedWinner).toBe(pool.reduce((b, p) => (p.card.rank > b.card.rank ? p : b)).player);
+          s = resolveTrick(s);
+          if (s.phase === 'playing') expect(s.leader).toBe(expectedWinner);
+        }
+        expect(s.tricksWon.reduce((a, b) => a + b, 0)).toBe(tricksInRound(cards));
+      }
+    }
+  });
+});
+
+const SUITS_FOR_TEST = ['S', 'H', 'D', 'C'] as const;

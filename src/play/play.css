@@ -73,8 +73,8 @@
 /* felt table */
 .pg-table {
   display: grid; grid-template-columns: repeat(var(--n), minmax(0, 235px)); grid-template-rows: auto minmax(190px, auto); justify-content: center; column-gap: calc(72px / var(--n)); row-gap: 8px; margin-top: 12px; padding: 26px 8px 14px;
-  border-radius: 18px; background: radial-gradient(ellipse at 50% 25%, #cfe4fd 0%, #93c0f4 80%);
-  box-shadow: inset 0 2px 14px rgba(30, 64, 130, .22), var(--shadow-md); color: #0f2a52;
+  border-radius: 8px; background: radial-gradient(ellipse at 50% 25%, #cfe4fd 0%, #93c0f4 80%);
+  box-shadow: inset 0 2px 14px rgba(30, 64, 130, .22), 0 14px 30px -8px rgba(15, 42, 82, .45), 0 4px 10px rgba(15, 42, 82, .18); color: #0f2a52;
   --cws: 56px;
 }
 @media (max-width: 640px) { .pg-table { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-template-rows: auto minmax(112px, auto); column-gap: 3px; padding: 16px 4px 10px; } }
@@ -277,9 +277,6 @@ a.brand-link { color: inherit; text-decoration: none; cursor: pointer; }
 }
 
 /* "Hide" / "Show" share one slot sized for the longer word, so the buttons next to it never move */
-.pg-swap { display: inline-grid; }
-.pg-swap > span { grid-area: 1 / 1; visibility: hidden; }
-.pg-swap > span.on { visibility: visible; }
 
 /* while estimating the cards can only be looked at */
 .pc-btn.is-locked { cursor: default; pointer-events: none; }
@@ -410,3 +407,9 @@ a.brand-link { color: inherit; text-decoration: none; cursor: pointer; }
 .pc-corner i { display: block; line-height: 1; }
 .pg-wild b { display: inline-flex; align-items: center; }
 .pg-setup-suits span { margin: 0 .15em; }
+
+/* round status next to the card count in the bottom scorecard */
+.pg-sc-rcell { display: flex; align-items: center; gap: 6px; }
+.pg-sc-status { font-size: .68rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
+.pg-sc-status.is-live { color: #b45309; }
+@media (max-width: 640px) { .pg-sc-rcell { flex-direction: column; align-items: flex-start; gap: 2px; } .pg-sc-status { font-size: .56rem; line-height: 1.1; } }

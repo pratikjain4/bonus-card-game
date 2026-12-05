@@ -52,10 +52,17 @@ export function Scorecard({ players, rounds, dealerOf, currentRound, botIds = []
             return (
               <tr key={i} className={i === currentRound ? 'is-current' : done ? 'is-done' : ''}>
                 <td className="pg-sc-round">
-                  <span className="pg-badge">{r.cards}</span>
-                  {r.cards === 0 && (
-                    <span className="pg-sc-blind" title="Blind round: one face-down card each">blind</span>
-                  )}
+                  <div className="pg-sc-rcell">
+                    <span className="pg-badge">{r.cards}</span>
+                    {r.cards === 0 && (
+                      <span className="pg-sc-blind" title="Blind round: one face-down card each">blind</span>
+                    )}
+                    {done ? (
+                      <span className="pg-sc-status is-done">( Completed )</span>
+                    ) : i === currentRound ? (
+                      <span className="pg-sc-status is-live">( In Progress )</span>
+                    ) : null}
+                  </div>
                 </td>
                 {players.map((p, pi) => {
                   const e = r.entries[p.id];
