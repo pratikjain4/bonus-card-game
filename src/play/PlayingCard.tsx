@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { SuitIcon } from './SuitIcon';
 import { isRedSuit, rankLabel, SUIT_SYMBOL, type Card } from './cards';
 
 interface PlayingCardProps {
@@ -23,9 +24,9 @@ export function PlayingCard({ card, faceDown, className = '', style, ref }: Play
       style={style}
       aria-label={`${label} of ${sym}`}
     >
-      <span className="pc-corner pc-tl"><b>{label}</b><i>{sym}</i></span>
-      <span className="pc-pip">{sym}</span>
-      <span className="pc-corner pc-br"><b>{label}</b><i>{sym}</i></span>
+      <span className="pc-corner pc-tl"><b>{label}</b><i><SuitIcon suit={card.suit} /></i></span>
+      <span className="pc-pip"><SuitIcon suit={card.suit} /></span>
+      <span className="pc-corner pc-br"><b>{label}</b><i><SuitIcon suit={card.suit} /></i></span>
     </div>
   );
 }

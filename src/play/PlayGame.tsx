@@ -15,7 +15,8 @@ import {
 import { VERSION_LABEL } from '../version';
 import { pickDemoNames } from '../game/demoNames';
 import { isSoundEnabled, playChime, playSuccess, playTick, setSoundEnabled, subscribeSound } from '../game/sound';
-import { cardId, cardName, isRedSuit, sameCard, SUIT_NAME, SUIT_SYMBOL, SUITS, type Card, type Suit } from './cards';
+import { SuitIcon } from './SuitIcon';
+import { cardId, cardName, isRedSuit, sameCard, SUIT_NAME, SUITS, type Card, type Suit } from './cards';
 import {
   blockedBid,
   BOT_LEVELS,
@@ -259,7 +260,15 @@ export function PlayGame({
 
   // ---- human actions ----
   const humanBids = stage === 'playing' && hand?.phase === 'bidding' && hand.turn === HUMAN;
-  const humanPicksWild = stage === 'playing' && hand?.phase === 'wildcard' && hand.turn === HUMAN;
+  // a short pause after the last estimate before the wildcard popup appears
+  const inWildPhase = stage === 'playing' && hand?.phase === 'wildcard';
+  const [wildReady, setWildReady] = useState(false);
+  useEffect(() => {
+    if (!inWildPhase) { setWildReady(false); return; }
+    const t = window.setTimeout(() => setWildReady(true), 2000 * SPEED);
+    return () => window.clearTimeout(t);
+  }, [inWildPhase]);
+  const humanPicksWild = inWildPhase && wildReady && hand?.turn === HUMAN;
   const pickWild = (suit: Suit) => setHand((h) => (h && h.phase === 'wildcard' && h.turn === HUMAN ? chooseWildcard(h, HUMAN, suit) : h));
   const humanPlays =
     stage === 'playing' && hand?.phase === 'playing' && hand.turn === HUMAN && !isTrickComplete(hand) && !wildAnnounce;
@@ -675,7 +684,7 @@ export function PlayGame({
         {hand.trump && (
           <div className={`pg-wild ${isRedSuit(hand.trump) ? 'is-red' : ''}`} title={`Wildcard suit: ${SUIT_NAME[hand.trump]} — beats every other suit when you cannot follow the led suit`}>
             <span>Wildcard</span>
-            <b aria-label={SUIT_NAME[hand.trump]}>{SUIT_SYMBOL[hand.trump]}</b>
+            <b aria-label={SUIT_NAME[hand.trump]}><SuitIcon suit={hand.trump} /></b>
           </div>
         )}
         <div className="pg-bar-actions pg-bar-extra">
@@ -695,7 +704,7 @@ export function PlayGame({
         {wildAnnounce && (
           <div className="pg-wild-announce" role="status" aria-live="polite">
             <small>{seats[wildAnnounce.by].isHuman ? 'You chose the wildcard' : `${seats[wildAnnounce.by].name} chose the wildcard`}</small>
-            <span className={isRedSuit(wildAnnounce.suit) ? 'is-red' : ''} aria-label={SUIT_NAME[wildAnnounce.suit]}>{SUIT_SYMBOL[wildAnnounce.suit]}</span>
+            <span className={isRedSuit(wildAnnounce.suit) ? 'is-red' : ''} aria-label={SUIT_NAME[wildAnnounce.suit]}><SuitIcon suit={wildAnnounce.suit} /></span>
           </div>
         )}
         {seats.map((s, i) => {
@@ -851,7 +860,7 @@ export function PlayGame({
             <div className="pg-wild-suits">
               {SUITS.map((su) => (
                 <button key={su} className={`pg-wild-suit ${isRedSuit(su) ? 'is-red' : ''}`} onClick={() => pickWild(su)} aria-label={SUIT_NAME[su]} title={SUIT_NAME[su]}>
-                  {SUIT_SYMBOL[su]}
+                  <SuitIcon suit={su} />
                 </button>
               ))}
             </div>
