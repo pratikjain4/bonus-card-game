@@ -109,7 +109,7 @@ export class Room extends DurableObject<Env> {
     if (!room) return;
     const now = Date.now();
     const connected = this.onlineSeats().size > 0;
-    if (!connected && now - room.lastActive >= IDLE_EXPIRY) {
+    if (now - room.lastActive >= IDLE_EXPIRY) {
       await this.destroy(CLOSE.closed);
       return;
     }
@@ -209,7 +209,7 @@ export class Room extends DurableObject<Env> {
     const room = this.room;
     if (!room) return;
     const connected = this.onlineSeats().size > 0;
-    const expiry = connected ? Date.now() + IDLE_EXPIRY : room.lastActive + IDLE_EXPIRY;
+    const expiry = room.lastActive + IDLE_EXPIRY;
     const at = connected && room.due !== null ? Math.min(room.due, expiry) : expiry;
     await this.ctx.storage.setAlarm(Math.max(at, Date.now() + 1));
   }

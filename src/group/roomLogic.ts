@@ -77,7 +77,7 @@ export const ROUND_DONE = 700;
 /** The round summary moves on by itself after this long if the host does not press Next. */
 export const SUMMARY_AUTO = 60_000;
 /** A room nobody is connected to is thrown away after this long. */
-export const IDLE_EXPIRY = 6 * 60 * 60 * 1000;
+export const IDLE_EXPIRY = 24 * 60 * 60 * 1000; // a room nobody has played in for this long is deleted, with all its data
 
 export type Rng = () => number;
 export interface Ctx {

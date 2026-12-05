@@ -58,7 +58,7 @@ Friends then open `https://your-game.vercel.app/room/abcd2345` (the link the lob
 - Someone who refreshes the page, or loses signal, gets their seat and cards back automatically. If they have dropped out and the table is waiting for them, the host can let a bot take over; a guest who chooses Leave is replaced by a bot straight away.
 - A round summary moves on by itself after a minute if the host does not press Next.
 - Group bots are Basic or Intermediate (the Expert bot is too heavy for the server).
-- A room nobody has visited for 6 hours is deleted. Nothing is stored about players beyond the name they typed.
+- A room nobody has played in for 24 hours is deleted automatically, together with everything stored for it. Nothing is stored about players beyond the name they typed.
 - There is no turn timer: a slow player holds up the table (the host can replace a disconnected one).
 
 ---
