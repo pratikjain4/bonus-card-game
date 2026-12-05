@@ -250,7 +250,7 @@ a.brand-link { color: inherit; text-decoration: none; cursor: pointer; }
   .pg-root .brand { gap: 8px; }
   .pg-root .brand-badge { height: 28px; padding: 0 8px; border-radius: 9px; gap: 3px; font-size: 11px; box-shadow: 0 2px 8px rgba(29, 78, 216, 0.25); }
   .pg-root .brand-badge span { padding: 4px 1px; }
-  .pg-root .brand-title { font-size: 1.05rem; }
+  .pg-root .brand-title { font-size: .92rem; white-space: nowrap; }
   .pg-root .brand-subtitle { display: none; }
 }
 
