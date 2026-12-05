@@ -149,7 +149,8 @@
 .pc-btn::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 30px; } /* keeps the hover steady while the card lifts */
 .pc-btn .pc { transition: box-shadow .3s ease; }
 .pc-btn:not(.blind):not(.is-illegal):hover .pc { box-shadow: 0 14px 22px rgba(0, 0, 0, .35); }
-.pc-btn.playable { cursor: pointer; }
+.pc-btn.playable { cursor: pointer; z-index: 2; } /* playable cards sit above the greyed-out ones they overlap */
+.pc-btn.is-illegal { z-index: 0; }
 .pc-btn.playable .pc { box-shadow: 0 0 0 2px #22c55e, 0 3px 10px rgba(0, 0, 0, .3); }
 .pc-btn:not(.blind):not(.is-illegal):not(.is-locked):hover { transform: translateY(-10px) scale(1.02); z-index: 5; }
 .pc-btn.blind:not(.is-locked):hover { transform: translateY(-6px); }
@@ -306,12 +307,22 @@ a.brand-link { color: inherit; text-decoration: none; cursor: pointer; }
 
 /* phones */
 @media (max-width: 640px) {
-  .pg-seat-head { flex-direction: column; align-items: center; gap: 3px; padding: 0; }
-  .pg-seat-name { flex: none; width: 100%; flex-wrap: wrap; justify-content: center; gap: 4px; font-size: .8rem; line-height: 1.15; }
-  .pg-seat-name > span:not(.pg-dot) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; text-align: center; }
+  .pg-seat-head { font-size: .8rem; }
   .pg-bar { padding: 10px 12px; gap: 8px; }
   .pg-bar-info { flex: 1 1 100%; }
   .pg-gauge { display: none; } /* the estimates total is not needed on phones */
   .pg-bar-actions.pg-bar-extra { gap: 6px; }
   .pg-bar-extra .pg-btn.small { padding: 5px 9px; font-size: .75rem; white-space: nowrap; }
+}
+/* phones: every player box keeps the same height and layout, whatever the name length or badges */
+@media (max-width: 640px) {
+  .pg-seat-head { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px 6px; padding: 0; }
+  .pg-seat-name { display: contents; }
+  .pg-seat-name > span:not(.pg-dot) {
+    flex: 0 0 100%; text-align: center; min-height: 2.3em; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; align-content: center;
+  }
+  .pg-seat-head { min-height: calc(2.3em + 28px); align-content: flex-start; }
+  .pg-seat-card { flex: 1 1 auto; }
+  .pg-seat-stats .pg-chip { flex: 1 1 100%; }
 }

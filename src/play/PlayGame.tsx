@@ -823,10 +823,10 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
       <ConfirmModal
         open={confirmNew}
         title="Start a new game?"
-        message="Your current game will be lost and a new one will be dealt."
-        confirmLabel="New game"
+        message="Your current game will be lost. You can pick the number of players and the bot skill level next."
+        confirmLabel="Continue"
         cancelLabel="Keep playing"
-        onConfirm={() => { setConfirmNew(false); startGame(); }}
+        onConfirm={() => { setConfirmNew(false); setCelebrate(false); setSetup((x) => ({ ...x, count: n, level: botLevel })); setStage('setup'); }}
         onCancel={() => setConfirmNew(false)}
       />
 
