@@ -61,7 +61,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
   const [setup, setSetup] = useState(() => ({
     name: localStorage.getItem('bonus-play-name') ?? '',
     count: Number(localStorage.getItem('bonus-play-count')) || 4,
-    level: ((l) => (BOT_LEVELS as string[]).includes(l ?? '') ? (l as BotLevel) : 'intermediate')(localStorage.getItem('bonus-play-level')),
+    level: ((l) => (BOT_LEVELS as string[]).includes(l ?? '') ? (l as BotLevel) : 'basic')(localStorage.getItem('bonus-play-level')),
   }));
   const [stage, setStage] = useState<Stage>('setup');
   const [seats, setSeats] = useState<Seat[]>([]);
@@ -71,7 +71,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
   useEffect(() => {
     setSoundEnabled(localStorage.getItem('bonus-play-sound') !== 'off');
   }, []);
-  const [botLevel, setBotLevel] = useState<BotLevel>('intermediate');
+  const [botLevel, setBotLevel] = useState<BotLevel>('basic');
   const [startDealer, setStartDealer] = useState(0);
   const [dealNo, setDealNo] = useState(0); // bumps on every new game so the hand is re-dealt from scratch
   const [hand, setHand] = useState<HandState | null>(null);
@@ -649,6 +649,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
       {/* bidding */}
       {humanBids && (
         <div className="pg-bidbox">
+          <div className="pg-status is-you">{status}</div>
           <div className="pg-bid-row">
             {Array.from({ length: target + 1 }, (_, b) => {
               const ok = legalBids(hand, HUMAN).includes(b);
@@ -706,7 +707,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
           })
         )}
       </div>
-      <div className={`pg-status ${humanBids || humanPlays ? 'is-you' : ''}`}>{status}</div>
+      {!humanBids && <div className={`pg-status ${humanPlays ? 'is-you' : ''}`}>{status}</div>}
 
 
       {/* trick log */}
