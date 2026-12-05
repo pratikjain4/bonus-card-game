@@ -68,7 +68,7 @@ function Root() {
 
   return (
     <>
-      <App onExit={() => go({ name: 'home' })} />
+      <App active={route.name === 'scoreboard'} onExit={() => go({ name: 'home' })} />
       {route.name === 'home' && (
         <ModeSelect
           onScoreboard={() => go({ name: 'scoreboard' })}

@@ -143,7 +143,7 @@ function loadSavedState(): SavedState | null {
 }
 
 /** `onExit` leaves the scoreboard for the start page (the page with the three choices). */
-export default function App({ onExit }: { onExit?: () => void } = {}) {
+export default function App({ onExit, active = true }: { onExit?: () => void; /** False while another screen is shown on top of the (still mounted) scoreboard. */ active?: boolean } = {}) {
   const initial = useMemo(() => loadSavedState(), []);
 
   const [players, setPlayers] = useState<Player[]>(
@@ -349,10 +349,15 @@ export default function App({ onExit }: { onExit?: () => void } = {}) {
 
   const [demoRunning, setDemoRunning] = useState(false);
 
-  // Hidden admin mode: typing "adminmode" anywhere reveals the Demo/Finish buttons.
+  // Hidden admin mode: typing "adminmode" while the scoreboard is on screen reveals the Demo/Finish buttons.
+  // It listens only on the scoreboard (not on the home page, play modes or Group Play), and it switches off again when you leave it.
   // Intentionally not persisted, so it resets on every refresh / new open.
   const [adminMode, setAdminMode] = useState(false);
   useEffect(() => {
+    if (!active) {
+      setAdminMode(false);
+      return;
+    }
     const secret = 'adminmode';
     let typed = '';
     const onKeyDown = (e: KeyboardEvent) => {
@@ -362,7 +367,7 @@ export default function App({ onExit }: { onExit?: () => void } = {}) {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [active]);
 
   // Names and colors are frozen once Start Game is pressed, or any estimate/actual
   // has been entered, or a round started.
