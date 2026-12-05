@@ -80,7 +80,6 @@ function Root() {
         <PlayGame
           route={route.play}
           onRoute={(r, replace) => go({ name: 'bots', play: r }, replace)}
-          onExit={() => go({ name: 'scoreboard' })}
           onBack={() => go({ name: 'home' })}
         />
       )}

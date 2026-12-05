@@ -15,7 +15,7 @@ import {
   type Player,
   type RoundData,
 } from '../game/bonusRules';
-import { playChime, playSuccess, playTick } from '../game/sound';
+import { playChime, playSuccess, playTick, playYourTurn } from '../game/sound';
 import { SuitIcon } from './SuitIcon';
 import { cardId, cardName, isRedSuit, sameCard, SUIT_NAME, SUITS, type Card, type Suit } from './cards';
 import {
@@ -303,15 +303,19 @@ export function GameView(p: GameViewProps) {
 
   const nameOf = (i: number) => seats[i].name + (seats[i].offline ? ' (offline)' : '');
 
-  // reminder: if you have not acted 8 s into your turn, three quiet ticks 1 s apart, then (after a 5 s pause) three more
+  // your turn: a soft two-note ping right away, then a reminder, on every player's own screen (bots mode and Group Play): to estimate, pick the wildcard or play a card; if you have not acted 8 s into your turn, three quiet ticks 1 s apart, then (after a 5 s pause) three more
   const myTurnKey =
-    stage === 'playing' && hand.turn === me && (hand.phase === 'bidding' || (hand.phase === 'playing' && !trickDone))
+    stage === 'playing' && hand.turn === me && (hand.phase === 'bidding' || hand.phase === 'wildcard' || (hand.phase === 'playing' && !trickDone))
       ? `${gameNo}-${hand.roundIndex}-${hand.phase}-${hand.tricks.length}-${hand.trick.length}`
       : null;
   useEffect(() => {
     if (!myTurnKey) return;
+    const first = window.setTimeout(playYourTurn, 350); // a short beat after the screen settles: it is your turn now
     const ids = [8000, 9000, 10000, 15000, 16000, 17000].map((ms) => window.setTimeout(playTick, ms));
-    return () => ids.forEach((id) => window.clearTimeout(id));
+    return () => {
+      window.clearTimeout(first);
+      ids.forEach((id) => window.clearTimeout(id));
+    };
   }, [myTurnKey]);
 
   // announce the wildcard to everyone for 3 s when it has been chosen (not again when you just reconnected to a round in progress)

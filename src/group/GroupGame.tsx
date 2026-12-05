@@ -357,7 +357,7 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
   return (
     <div className="pg-root">
       <Topbar subtitle={`Room ${view.code}`} onBrand={() => tryLeave('home')}>
-        <button type="button" className="btn pg-nav-extra" onClick={() => tryLeave('group')}>
+        <button type="button" className="btn pg-nav-extra" onClick={() => tryLeave('home')}>
           <LogOut size={15} className="pg-quit-icon" />
           Leave
         </button>
@@ -438,7 +438,7 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
         message={HOST_LEAVE_CONFIRM.message}
         confirmLabel={HOST_LEAVE_CONFIRM.confirm}
         cancelLabel="Stay"
-        onConfirm={() => { const to = confirmLeave ?? 'group'; setConfirmLeave(null); onLeave(to); }}
+        onConfirm={() => { const to = confirmLeave ?? 'home'; setConfirmLeave(null); onLeave(to); }}
         onCancel={() => setConfirmLeave(null)}
       />
     </div>
@@ -479,7 +479,7 @@ function GroupTable({ view, room, onLeave }: { view: RoomView; room: RoomClient;
       nextWaitingText={`Waiting for ${host?.name ?? 'the host'} to continue… (the next round starts by itself after a minute)`}
       onHome={() => onLeave('home')}
       homeConfirm={isHost ? HOST_LEAVE_CONFIRM : LEAVE_CONFIRM}
-      onQuit={() => onLeave('group')}
+      onQuit={() => onLeave('home')}
       quitLabel="Leave"
       quitConfirm={isHost ? HOST_LEAVE_CONFIRM : LEAVE_CONFIRM}
       onNewGame={isHost ? () => room.send({ t: 'toLobby' }) : undefined}
@@ -490,7 +490,7 @@ function GroupTable({ view, room, onLeave }: { view: RoomView; room: RoomClient;
       }}
       onPlayAgain={isHost ? () => room.send({ t: 'again' }) : undefined}
       overBefore={isHost ? [{ label: 'Waiting room', onClick: () => room.send({ t: 'toLobby' }) }] : []}
-      overAfter={[{ label: isHost ? 'Delete room' : 'Leave room', onClick: () => onLeave('group') }]}
+      overAfter={[{ label: isHost ? 'Delete room' : 'Leave room', onClick: () => onLeave('home') }]}
       overNote={isHost ? undefined : `Waiting for ${host?.name ?? 'the host'} to start another game…`}
       onReplaceWithBot={isHost ? (i) => room.send({ t: 'kick', id: view.seats[i].id }) : undefined}
     />

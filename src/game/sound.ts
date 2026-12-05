@@ -119,6 +119,16 @@ export function playChime() {
   tone(audio, 1568, t + 0.11, 0.35, 'sine', 0.05); // soft sparkle on top
 }
 
+/** Gentle rising two-note ping: it has just become your turn. */
+export function playYourTurn() {
+  if (!enabled || throttled('turn', 400)) return;
+  const audio = getContext();
+  if (!audio) return;
+  const t = audio.currentTime;
+  tone(audio, 660, t, 0.18, 'sine', 0.12); // E5
+  tone(audio, 880, t + 0.12, 0.3, 'sine', 0.12); // A5
+}
+
 /** Soft, quiet tick: a gentle reminder that it is your turn. */
 export function playTick() {
   if (!enabled || throttled('tick', 300)) return;

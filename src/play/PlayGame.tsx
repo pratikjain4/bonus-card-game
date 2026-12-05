@@ -42,13 +42,10 @@ export type PlayRoute = 'select' | 'play';
 export function PlayGame({
   route,
   onRoute,
-  onExit,
   onBack,
 }: {
   route: PlayRoute;
   onRoute: (route: PlayRoute, replace?: boolean) => void;
-  /** Back to the scorecard. */
-  onExit: () => void;
   /** Back to the choice between Play vs Bots and Group Play. */
   onBack: () => void;
 }) {
@@ -259,8 +256,8 @@ export function PlayGame({
       onNextRound={nextRound}
       onHome={onBack}
       homeConfirm={{ title: 'Leave the game?', message: 'Your current game will be lost and you will go back to the home page.', confirm: 'Leave' }}
-      onQuit={() => setStage('setup')}
-      quitConfirm={{ title: 'Quit this game?', message: 'Your current game will be lost.', confirm: 'Quit' }}
+      onQuit={onBack}
+      quitConfirm={{ title: 'Quit this game?', message: 'Your current game will be lost and you will go back to the home page.', confirm: 'Quit' }}
       onNewGame={() => setStage('setup')}
       newGameConfirm={{
         title: 'Start a new game?',
@@ -269,7 +266,7 @@ export function PlayGame({
       }}
       onPlayAgain={startGame}
       overBefore={[{ label: 'Change setup', onClick: () => setStage('setup') }]}
-      overAfter={[{ label: 'Back to scorecard', onClick: onExit }]}
+      overAfter={[{ label: 'Back to home', onClick: onBack }]}
     />
   );
 }
