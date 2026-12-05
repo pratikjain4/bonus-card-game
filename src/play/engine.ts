@@ -183,36 +183,38 @@ function nearestLegal(state: HandState, player: number, want: number): number {
   return legal.reduce((best, b) => (Math.abs(b - want) < Math.abs(best - want) ? b : best), legal[0]);
 }
 
-export function botBid(state: HandState, player: number): number {
+export type BotLevel = 'basic' | 'intermediate' | 'expert';
+export const BOT_LEVELS: BotLevel[] = ['basic', 'intermediate', 'expert'];
+
+const pick = <T,>(xs: T[]): T => xs[Math.floor(Math.random() * xs.length)];
+
+/** Rough expected tricks for a hand, from card strengths only. */
+function roughExpected(state: HandState, player: number): number {
   const n = state.hands.length;
-  if (state.cards === 0) {
-    // blind round: the bot sees everyone else's card but not its own
-    const seen = state.hands.flatMap((h, i) => (i === player ? [] : h));
-    const unseen = createDeck().filter((c) => !seen.some((s) => sameCard(s, c)));
-    const leader = (state.dealer + 1) % n;
-    const ledCard = leader === player ? null : state.hands[leader][0];
-    let wins = 0;
-    for (const mine of unseen) {
-      const led = ledCard ? ledCard.suit : mine.suit;
-      if (mine.suit !== led) continue;
-      const beaten = seen.some((c) => c.suit === led && c.rank > mine.rank);
-      if (!beaten) wins++;
-    }
-    return nearestLegal(state, player, wins / unseen.length >= 0.5 ? 1 : 0);
-  }
   const k = 1 / (n * MEAN_CHANCE);
-  const expected = state.hands[player].reduce(
-    (s, c) => s + Math.min(0.95, winChance(c, state.trump) * k),
-    0,
-  );
-  return nearestLegal(state, player, Math.round(expected));
+  return state.hands[player].reduce((sum, c) => sum + Math.min(0.95, winChance(c, state.trump) * k), 0);
 }
 
-export function botCard(state: HandState, player: number): Card {
+/** Blind round: chance that a card drawn from the unseen ones would win, given what the bot can see. */
+function blindWinChance(state: HandState, player: number): number {
+  const n = state.hands.length;
+  const seen = state.hands.flatMap((h, i) => (i === player ? [] : h));
+  const unseen = createDeck().filter((c) => !seen.some((s) => sameCard(s, c)));
+  const leader = (state.dealer + 1) % n;
+  const ledCard = leader === player ? null : state.hands[leader][0];
+  let wins = 0;
+  for (const mine of unseen) {
+    const led = ledCard ? ledCard.suit : mine.suit;
+    if (mine.suit !== led) continue;
+    if (!seen.some((c) => c.suit === led && c.rank > mine.rank)) wins++;
+  }
+  return wins / unseen.length;
+}
+
+/** The "play it sensibly" heuristic: win cheaply when more tricks are wanted, otherwise duck. */
+function heuristicCard(state: HandState, player: number, wantWin: boolean): Card {
   const legal = legalCards(state, player);
   if (legal.length === 1) return legal[0];
-  const bid = state.bids[player] ?? 0;
-  const wantWin = bid - state.tricksWon[player] > 0;
   const byChance = (a: Card, b: Card) => winChance(a, state.trump) - winChance(b, state.trump);
 
   if (state.trick.length === 0) {
@@ -233,6 +235,188 @@ export function botCard(state: HandState, player: number): Card {
   }
   if (losers.length) return losers.slice().sort(asc)[losers.length - 1]; // highest card that still loses
   return legal.slice().sort(asc)[legal.length - 1]; // forced to win: get rid of the highest
+}
+
+const needsMore = (state: HandState, player: number) => (state.bids[player] ?? 0) - state.tricksWon[player] > 0;
+
+// ---- basic: simple rules of thumb, sloppy, and sometimes just random
+function basicBid(state: HandState, player: number): number {
+  if (state.cards === 0) {
+    const p = blindWinChance(state, player);
+    return nearestLegal(state, player, Math.random() < 0.35 ? (p >= 0.5 ? 0 : 1) : p >= 0.5 ? 1 : 0);
+  }
+  const noisy = roughExpected(state, player) + (Math.random() * 2 - 1) * 2;
+  return nearestLegal(state, player, Math.max(0, Math.round(noisy)));
+}
+
+function basicCard(state: HandState, player: number): Card {
+  const legal = legalCards(state, player);
+  if (legal.length === 1) return legal[0];
+  if (Math.random() < 0.4) return pick(legal);
+  const sorted = legal.slice().sort((a, b) => a.rank - b.rank);
+  return needsMore(state, player) ? sorted[sorted.length - 1] : sorted[0]; // high card to win, low card to dodge
+}
+
+// ---- intermediate: sensible estimate and "cheapest winner / highest loser" play
+function intermediateBid(state: HandState, player: number): number {
+  if (state.cards === 0) return nearestLegal(state, player, blindWinChance(state, player) >= 0.5 ? 1 : 0);
+  return nearestLegal(state, player, Math.round(roughExpected(state, player)));
+}
+
+const intermediateCard = (state: HandState, player: number) => heuristicCard(state, player, needsMore(state, player));
+
+// ---- expert: counts the cards, samples what the others may hold and plays out the rest of the round
+
+/** Which suits each player is known to be out of (they once failed to follow). */
+function knownVoids(state: HandState): Set<Suit>[] {
+  const voids = state.hands.map(() => new Set<Suit>());
+  const scan = (plays: TrickPlay[]) => {
+    if (!plays.length) return;
+    const led = plays[0].card.suit;
+    for (const p of plays) if (p.card.suit !== led) voids[p.player].add(led);
+  };
+  state.tricks.forEach((t) => scan(t.plays));
+  scan(state.trick);
+  return voids;
+}
+
+/** A random, plausible deal of the cards the bot cannot see to the other players. */
+function sampleHands(state: HandState, player: number, voids: Set<Suit>[], unseen: Card[]): Card[][] {
+  const pool = shuffle(unseen);
+  const hands = state.hands.map((h) => h);
+  const others = state.hands.map((_, i) => i).filter((i) => i !== player);
+  others.sort((a, b) => voids[b].size - voids[a].size); // most constrained first
+  for (const i of others) {
+    const need = state.hands[i].length;
+    const mine: Card[] = [];
+    for (let k = 0; k < pool.length && mine.length < need; k++) {
+      if (!voids[i].has(pool[k].suit)) {
+        mine.push(pool[k]);
+        pool.splice(k, 1);
+        k--;
+      }
+    }
+    while (mine.length < need && pool.length) mine.push(pool.pop()!); // could not honour the voids: relax them
+    hands[i] = mine;
+  }
+  return hands;
+}
+
+function unseenCards(state: HandState, player: number): Card[] {
+  const known = [
+    ...state.hands[player],
+    ...state.tricks.flatMap((t) => t.plays.map((p) => p.card)),
+    ...state.trick.map((p) => p.card),
+  ];
+  return createDeck().filter((c) => !known.some((k) => sameCard(k, c)));
+}
+
+/** Plays the round out with the sensible heuristic for everybody; returns the final state. */
+function playOut(start: HandState, wantWinAll: boolean): HandState {
+  let s = start;
+  for (let guard = 0; guard < 2000; guard++) {
+    if (isTrickComplete(s)) {
+      s = resolveTrick(s);
+      if (s.phase === 'done') return s;
+      continue;
+    }
+    s = playCard(s, s.turn, wantWinAll ? heuristicCard(s, s.turn, true) : intermediateCard(s, s.turn));
+  }
+  return s;
+}
+
+const SEARCH_MS = 60;
+
+function expertBid(state: HandState, player: number): number {
+  const legal = legalBids(state, player);
+  const total = tricksInRound(state.cards);
+  if (state.cards === 0) {
+    const p = blindWinChance(state, player);
+    return legal.reduce((best, b) => {
+      const e = (x: number) => (x === 1 ? p * (calculateRoundScore(1, 1) ?? 0) : (1 - p) * (calculateRoundScore(0, 0) ?? 0) + p * (calculateRoundScore(0, 1) ?? 0));
+      return e(b) > e(best) ? b : best;
+    }, legal[0]);
+  }
+  const n = state.hands.length;
+  const first = (state.dealer + 1) % n;
+  const unseen = unseenCards(state, player);
+  const voids = state.hands.map(() => new Set<Suit>());
+  const dist = new Array(total + 1).fill(0);
+  let runs = 0;
+  const t0 = performance.now();
+  while (runs < 24 || (runs < 160 && performance.now() - t0 < SEARCH_MS)) {
+    const hands = sampleHands(state, player, voids, unseen);
+    const sim: HandState = {
+      ...state,
+      hands,
+      phase: 'playing',
+      turn: first,
+      leader: first,
+      trick: [],
+      tricks: [],
+      tricksWon: state.hands.map(() => 0),
+    };
+    dist[playOut(sim, true).tricksWon[player]]++;
+    runs++;
+  }
+  let best = legal[0];
+  let bestScore = -1;
+  for (const b of legal) {
+    let e = 0;
+    for (let t = 0; t <= total; t++) e += (dist[t] / runs) * (calculateRoundScore(b, t) ?? 0);
+    if (e > bestScore) {
+      bestScore = e;
+      best = b;
+    }
+  }
+  return best;
+}
+
+function expertCard(state: HandState, player: number): Card {
+  const legal = legalCards(state, player);
+  if (legal.length === 1) return legal[0];
+  const bid = state.bids[player] ?? 0;
+  const unseen = unseenCards(state, player);
+  const voids = knownVoids(state);
+  const mine = legal.map(() => 0); // summed score for the bot itself
+  const hits = legal.map(() => 0); // how often it hits its own estimate
+  const spoiled = legal.map(() => 0); // how many rivals end up missing their estimate
+  let runs = 0;
+  const t0 = performance.now();
+  while (runs < 10 || (runs < 220 && performance.now() - t0 < SEARCH_MS)) {
+    const hands = sampleHands(state, player, voids, unseen);
+    legal.forEach((card, ci) => {
+      const end = playOut(playCard({ ...state, hands }, player, card), false);
+      mine[ci] += calculateRoundScore(bid, end.tricksWon[player]) ?? 0;
+      if (end.tricksWon[player] === bid) hits[ci]++;
+      end.bids.forEach((b, i) => {
+        if (i !== player && b !== end.tricksWon[i]) spoiled[ci]++;
+      });
+    });
+    runs++;
+  }
+  // Own estimate first. When it is out of reach (too few chances to hit it), play to wreck the rivals' estimates instead.
+  const bestHit = Math.max(...hits) / runs;
+  const spoilWeight = bestHit < 0.3 ? 10 : 0.5;
+  const totals = mine.map((m, i) => m + spoilWeight * spoiled[i]);
+  const fallback = intermediateCard(state, player);
+  let bi = 0;
+  for (let i = 1; i < legal.length; i++) {
+    if (totals[i] > totals[bi] + 1e-9 || (Math.abs(totals[i] - totals[bi]) <= 1e-9 && sameCard(legal[i], fallback))) bi = i;
+  }
+  return legal[bi];
+}
+
+export function botBid(state: HandState, player: number, level: BotLevel = 'intermediate'): number {
+  if (level === 'basic') return basicBid(state, player);
+  if (level === 'expert') return expertBid(state, player);
+  return intermediateBid(state, player);
+}
+
+export function botCard(state: HandState, player: number, level: BotLevel = 'intermediate'): Card {
+  if (level === 'basic') return basicCard(state, player);
+  if (level === 'expert') return expertCard(state, player);
+  return intermediateCard(state, player);
 }
 
 export { SUITS };

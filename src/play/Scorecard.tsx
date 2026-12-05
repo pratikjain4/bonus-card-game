@@ -1,3 +1,4 @@
+import { Bot } from 'lucide-react';
 import {
   calculateRoundScore,
   getPlayerStats,
@@ -11,10 +12,12 @@ interface ScorecardProps {
   rounds: RoundData[];
   dealerOf: (roundIndex: number) => number;
   currentRound: number;
+  /** Ids of computer players, shown with a bot icon. */
+  botIds?: string[];
 }
 
 /** The full tracking table: estimate / actual / points for every round and player, plus totals. */
-export function Scorecard({ players, rounds, dealerOf, currentRound }: ScorecardProps) {
+export function Scorecard({ players, rounds, dealerOf, currentRound, botIds = [] }: ScorecardProps) {
   const stats = getPlayerStats(rounds, players, true);
   return (
     <div className="pg-score-wrap">
@@ -26,6 +29,7 @@ export function Scorecard({ players, rounds, dealerOf, currentRound }: Scorecard
               <th key={p.id}>
                 <span className="pg-dot" style={{ background: p.color }} />
                 <span className="pg-sc-name">{p.name}</span>
+                {botIds.includes(p.id) && <Bot size={14} className="pg-bot-icon" aria-label="computer player" />}
               </th>
             ))}
           </tr>

@@ -58,8 +58,20 @@ function getSuccessAudio(): HTMLAudioElement | null {
   }
 }
 
+const listeners = new Set<() => void>();
+export const isSoundEnabled = () => enabled;
+/** Lets any screen follow the sound on/off state (the scoreboard and the card game share it). */
+export function subscribeSound(fn: () => void) {
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+
 export function setSoundEnabled(on: boolean) {
+  const changed = enabled !== on;
   enabled = on;
+  if (changed) listeners.forEach((fn) => fn());
   if (on) {
     getContext(); // create/resume while we are inside a user gesture
     getErrorAudio()?.load(); // fetch the mp3s now so they play instantly later
@@ -105,6 +117,15 @@ export function playChime() {
   tone(audio, 784, t, 0.35, 'sine', 0.16); // G5
   tone(audio, 1175, t + 0.11, 0.5, 'sine', 0.15); // D6
   tone(audio, 1568, t + 0.11, 0.35, 'sine', 0.05); // soft sparkle on top
+}
+
+/** Soft, quiet tick: a gentle reminder that it is your turn. */
+export function playTick() {
+  if (!enabled || throttled('tick', 300)) return;
+  const audio = getContext();
+  if (!audio) return;
+  const t = audio.currentTime;
+  tone(audio, 1000, t, 0.07, 'triangle', 0.07);
 }
 
 /** Error sound (audio/error.mp3): something not allowed happened. */

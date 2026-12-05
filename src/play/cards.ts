@@ -32,9 +32,9 @@ export function shuffle<T>(items: T[], rng: () => number = Math.random): T[] {
   return a;
 }
 
-/** Suits grouped (black / red alternating), high cards first inside each suit. */
+/** Suits grouped (black / red alternating), lowest to highest (2 … Ace) inside each suit. */
 export function sortHand(hand: Card[]): Card[] {
   return hand
     .slice()
-    .sort((a, b) => SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit) || b.rank - a.rank);
+    .sort((a, b) => SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit) || a.rank - b.rank);
 }

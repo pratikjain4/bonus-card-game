@@ -89,7 +89,7 @@
   --cws: 56px;
 }
 @media (max-width: 640px) { .pg-table { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; padding: 16px 4px 8px; } }
-.pg-seat { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.pg-seat { position: relative; display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
 .pg-seat-card {
   width: 100%; background: rgba(255, 255, 255, .55); border: 2px solid rgba(255, 255, 255, .8); border-radius: 12px;
   padding: 10px 6px 12px; text-align: center; transition: box-shadow .25s ease, border-color .25s ease, transform .25s ease, background-color .25s;
@@ -113,8 +113,8 @@
 .pg-seat-left { display: flex; justify-content: center; height: 13px; margin-top: 1px; align-items: center; }
 .pg-seat-left i { width: 9px; height: 13px; border-radius: 2px; background: linear-gradient(135deg, #1e3a8a, #3b82f6); border: 1px solid #fff; margin-left: -4px; }
 .pg-seat-left small { margin-left: 4px; font-size: .65rem; }
-.pg-slot { width: 100%; min-height: calc(var(--cws) * 1.4); display: flex; justify-content: center; align-items: center; transition: transform .5s cubic-bezier(.5, 0, .3, 1), opacity .5s ease; }
-.pg-slot.sweep { transform: translate(calc(var(--dx) * 100%), -60px) scale(.35); opacity: 0; }
+.pg-slot { width: 100%; min-height: calc(var(--cws) * 1.4); display: flex; justify-content: center; align-items: center; transition: opacity .6s ease, transform .7s cubic-bezier(.3, .7, .25, 1); }
+.pg-slot.sweep { opacity: 0; }
 .pg-slot .pc { width: min(var(--cws), 100%); }
 
 /* cards */
@@ -169,7 +169,7 @@
 .pg-status { text-align: center; margin: 4px 0 8px; min-height: 1.5em; font-weight: 700; color: var(--text-secondary); }
 .pg-status.is-you { color: var(--accent-primary); animation: pgBlink 1.4s ease-in-out infinite; }
 @keyframes pgBlink { 50% { opacity: .55; } }
-.pg-bidbox { text-align: center; margin: 4px 0 2px; animation: pgFade .3s ease; }
+.pg-bidbox { text-align: center; margin: 18px 0 2px; animation: pgFade .3s ease; }
 .pg-bid-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .pg-bid-btn {
   width: 46px; height: 46px; border-radius: 12px; font: inherit; font-size: 1.15rem; font-weight: 800; cursor: pointer;
@@ -297,3 +297,8 @@ a.brand-link { color: inherit; text-decoration: none; cursor: pointer; }
 .pg-bot-icon.is-thinking { opacity: 1; animation: pg-bot-think 1.2s ease-in-out infinite; }
 @keyframes pg-bot-think { 0%, 100% { opacity: .5; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pg-bot-icon.is-thinking { animation: none; } }
+.pg-footer { margin-top: 28px; padding-bottom: 8px; }
+.pg-tw .pg-bot-icon { margin-left: 5px; }
+.pg-tc .pg-bot-mini { margin: 0 0 0 3px; vertical-align: -1px; opacity: .55; }
+.pg-score th .pg-bot-icon { margin-left: 4px; vertical-align: middle; }
+.pg-hand.is-wait .pc-btn { pointer-events: none; } /* not your turn: cards do not react to the mouse */

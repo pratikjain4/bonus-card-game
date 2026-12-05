@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Bot, Eye, LogOut, RotateCcw } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { Bot, Eye, LogOut, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { Confetti } from '../components/Confetti';
 import { ConfirmModal } from '../components/ConfirmModal';
 import {
@@ -13,13 +13,16 @@ import {
   type Player,
   type RoundData,
 } from '../game/bonusRules';
+import { VERSION_LABEL } from '../version';
 import { pickDemoNames } from '../game/demoNames';
-import { playChime, playSuccess } from '../game/sound';
+import { isSoundEnabled, playChime, playSuccess, playTick, setSoundEnabled, subscribeSound } from '../game/sound';
 import { cardId, cardName, isRedSuit, sameCard, type Card } from './cards';
 import {
   blockedBid,
+  BOT_LEVELS,
   botBid,
   botCard,
+  type BotLevel,
   dealHand,
   isTrickComplete,
   legalBids,
@@ -49,6 +52,7 @@ interface HistoryEntry {
 type Stage = 'setup' | 'playing' | 'summary' | 'over';
 
 const HUMAN = 0;
+const LEVEL_LABEL: Record<BotLevel, string> = { basic: 'Basic', intermediate: 'Intermediate', expert: 'Expert' };
 // ?fast shortens the bot / animation pauses (used for automated testing)
 const SPEED = typeof location !== 'undefined' && location.search.includes('fast') ? 0.08 : 1;
 const ordinal = (n: number) => ['1st', '2nd', '3rd'][n] ?? `${n + 1}th`;
@@ -57,15 +61,25 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
   const [setup, setSetup] = useState(() => ({
     name: localStorage.getItem('bonus-play-name') ?? '',
     count: Number(localStorage.getItem('bonus-play-count')) || 4,
+    level: ((l) => (BOT_LEVELS as string[]).includes(l ?? '') ? (l as BotLevel) : 'intermediate')(localStorage.getItem('bonus-play-level')),
   }));
   const [stage, setStage] = useState<Stage>('setup');
   const [seats, setSeats] = useState<Seat[]>([]);
+  const soundOn = useSyncExternalStore(subscribeSound, isSoundEnabled);
+  const [soundJustToggled, setSoundJustToggled] = useState(false);
+  // sound is on by default in play mode (until you mute it here)
+  useEffect(() => {
+    setSoundEnabled(localStorage.getItem('bonus-play-sound') !== 'off');
+  }, []);
+  const [botLevel, setBotLevel] = useState<BotLevel>('intermediate');
   const [startDealer, setStartDealer] = useState(0);
+  const [dealNo, setDealNo] = useState(0); // bumps on every new game so the hand is re-dealt from scratch
   const [hand, setHand] = useState<HandState | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [selected, setSelected] = useState<Card | null>(null);
   const [sweeping, setSweeping] = useState<number | null>(null);
-  const [showScore, setShowScore] = useState(true);
+  const [gatherTo, setGatherTo] = useState<number | null>(null); // seat whose card the other cards slide under
+  const [showScore, setShowScore] = useState(false);
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [confirmNew, setConfirmNew] = useState(false);
   const [confirmHome, setConfirmHome] = useState(false);
@@ -112,6 +126,8 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
     const humanName = setup.name.trim() || 'You';
     localStorage.setItem('bonus-play-name', setup.name.trim());
     localStorage.setItem('bonus-play-count', String(count));
+    localStorage.setItem('bonus-play-level', setup.level);
+    setBotLevel(setup.level);
     const names = pickDemoNames(count + 2).filter((x) => x !== humanName).slice(0, count - 1);
     const colored = recolorPlayers(Array.from({ length: count }, (_, i) => ({ id: `s${i}`, name: '' })));
     const next: Seat[] = colored.map((p, i) => ({
@@ -120,10 +136,11 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
       color: p.color!,
       isHuman: i === HUMAN,
     }));
-    const sd = Math.floor(Math.random() * count);
+    const sd = HUMAN; // the human (first in the list) deals the first round
     const cs = roundCardCounts(count);
     setSeats(next);
     setStartDealer(sd);
+    setDealNo((d) => d + 1);
     setHistory([]);
     setSelected(null);
     setSweeping(null);
@@ -156,24 +173,29 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
     if (hand.phase === 'bidding') {
       const who = hand.turn;
       if (!seats[who]?.isHuman) {
-        later(1500, () => setHand((h) => (h && h.phase === 'bidding' && h.turn === who ? placeBid(h, who, botBid(h, who)) : h)));
+        later(1500, () => setHand((h) => (h && h.phase === 'bidding' && h.turn === who ? placeBid(h, who, botBid(h, who, botLevel)) : h)));
       }
     } else if (hand.phase === 'playing') {
       if (isTrickComplete(hand)) {
         const winner = trickWinner(hand.trick, hand.trump);
-        later(1500, () => {
-          setSweeping(winner);
-          later(520, () => {
+        // show all the cards, slide them under the winner's card, wait a second, then fly the stack up to the winner's name
+        later(900, () => setGatherTo(winner));
+        later(2600, () => {
+          setSweeping(winner); // fly the stack up to the winner's name
+          later(750, () => {
             setSweeping(null);
+            setGatherTo(null);
             setHand((h) => (h && isTrickComplete(h) ? resolveTrick(h) : h));
             if (winner === HUMAN) playChime();
           });
         });
       } else if (!seats[hand.turn]?.isHuman) {
         const who = hand.turn;
-        later(1500, () =>
+        // a bot "thinks" for a random 1 – 4 s before playing, like a real person (no thinking needed with only one legal card)
+        const think = legalCards(hand, who).length > 1 ? 1000 + Math.random() * 3000 : 1000;
+        later(think, () =>
           setHand((h) =>
-            h && h.phase === 'playing' && h.turn === who && !isTrickComplete(h) ? playCard(h, who, botCard(h, who)) : h,
+            h && h.phase === 'playing' && h.turn === who && !isTrickComplete(h) ? playCard(h, who, botCard(h, who, botLevel)) : h,
           ),
         );
       }
@@ -207,8 +229,30 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
     setHand(placeBid(hand, HUMAN, b));
   };
 
+  // where the card you just played was in your hand, so it can glide from there onto the table
+  const launchRef = useRef<DOMRect | null>(null);
+  const glide = (el: HTMLElement | null) => {
+    const from = launchRef.current;
+    if (!el || !from) return;
+    launchRef.current = null;
+    const to = el.getBoundingClientRect();
+    if (!to.width) return;
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    const sc = from.width / to.width;
+    el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(${sc})`, offset: 0 },
+        { transform: 'translate(0, 0) scale(1)', offset: 1 },
+      ],
+      { duration: Math.max(80, 520 * SPEED), easing: 'cubic-bezier(.25,.8,.3,1)' },
+    );
+  };
+
   const doPlay = (card: Card) => {
     if (!hand || !humanPlays) return;
+    const src = document.querySelector('.pg-hand .pc-btn.is-selected .pc');
+    launchRef.current = src ? src.getBoundingClientRect() : null;
     setSelected(null);
     setHand(playCard(hand, HUMAN, card));
   };
@@ -270,7 +314,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
           <div>
             <h1 className="brand-title">Bonus Card Game</h1>
             <p className="brand-subtitle">
-              {stage === 'setup' ? 'Play against the computer' : `${n} players • 52-card deck`}
+              {stage === 'setup' ? 'Play against the computer' : `${n} players • ${LEVEL_LABEL[botLevel]} bots`}
             </p>
           </div>
         </a>
@@ -297,9 +341,107 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
               </button>
             </>
           )}
+          <button
+            type="button"
+            className={`btn btn-icon sound-btn ${soundJustToggled ? 'just-toggled' : ''}`}
+            onMouseLeave={() => setSoundJustToggled(false)}
+            onBlur={() => setSoundJustToggled(false)}
+            onClick={() => {
+              setSoundJustToggled(true);
+              const next = !soundOn;
+              setSoundEnabled(next); // inside the click, so the browser allows audio
+              localStorage.setItem('bonus-play-sound', next ? 'on' : 'off');
+              if (next) playChime();
+            }}
+            aria-label={soundOn ? 'Mute sounds' : 'Turn sound on'}
+            aria-pressed={soundOn}
+            title={soundOn ? 'Sound on (click to mute)' : 'Sound off (click to turn on)'}
+          >
+            <span className={`theme-icon-wrap sound-icon-wrap ${soundOn ? 'is-on' : 'is-off'}`} aria-hidden="true">
+              <Volume2 size={16} className={`theme-icon sound-on-icon ${soundOn ? 'is-visible' : ''}`} />
+              <VolumeX size={16} className={`theme-icon sound-off-icon ${soundOn ? '' : 'is-visible'}`} />
+            </span>
+          </button>
         </div>
       </div>
     </header>
+  );
+
+  // reminder: if you have not acted 8 s into your turn, three quiet ticks 1 s apart, then (after a 5 s pause) three more
+  const myTurnKey =
+    stage === 'playing' && hand && hand.turn === HUMAN && (hand.phase === 'bidding' || (hand.phase === 'playing' && !isTrickComplete(hand)))
+      ? `${dealNo}-${hand.roundIndex}-${hand.phase}-${hand.tricks.length}-${hand.trick.length}`
+      : null;
+  useEffect(() => {
+    if (!myTurnKey) return;
+    const ids = [8000, 9000, 10000, 15000, 16000, 17000].map((ms) => window.setTimeout(playTick, ms));
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [myTurnKey]);
+
+  const gatherDelta = useRef(new Map<HTMLElement, { dx: number; dy: number }>());
+  // the other cards of a finished trick slide under the winner's card, then the stack flies up to the winner's name
+  useLayoutEffect(() => {
+    const slots = Array.from(document.querySelectorAll<HTMLElement>('.pg-slot[data-seat]'));
+    const win = gatherTo === null ? undefined : slots.find((el) => Number(el.dataset.seat) === gatherTo);
+    const target = win?.getBoundingClientRect();
+    const nameBox = win?.closest('.pg-seat')?.querySelector('.pg-seat-card')?.getBoundingClientRect();
+    // the stack's own centre is the winner's slot; lift it to the name row (the slot itself is not moved by this)
+    const lift = sweeping !== null && target && nameBox ? nameBox.top + nameBox.height / 2 - (target.top + target.height / 2) : 0;
+    const fly = sweeping !== null ? ` translate(0px, ${lift}px) scale(.3)` : '';
+    slots.forEach((el) => {
+      const seat = el.closest<HTMLElement>('.pg-seat');
+      if (!win || !target) {
+        el.style.transform = '';
+        if (seat) seat.style.zIndex = '';
+        return;
+      }
+      if (el === win) {
+        el.style.transform = fly.trim();
+        if (seat) seat.style.zIndex = '5';
+        return;
+      }
+      let d = gatherDelta.current.get(el);
+      if (!d || sweeping === null) {
+        const r = el.getBoundingClientRect(); // (not yet moved)
+        d = { dx: target.left + target.width / 2 - (r.left + r.width / 2), dy: target.top - r.top };
+        gatherDelta.current.set(el, d);
+      }
+      el.style.transform = `translate(${d.dx}px, ${d.dy}px)${fly}`;
+      if (seat) seat.style.zIndex = '4';
+    });
+  }, [gatherTo, sweeping]);
+
+  // when a card leaves your hand, the others slide over to close the gap (FLIP on layout position)
+  const handRef = useRef<HTMLDivElement>(null);
+  const prevPos = useRef<{ round: number; pos: Map<string, number> }>({ round: -1, pos: new Map() });
+  useLayoutEffect(() => {
+    const el = handRef.current;
+    const round = hand ? dealNo * 100 + hand.roundIndex : -1;
+    const pos = new Map<string, number>();
+    el?.querySelectorAll<HTMLElement>('.pc-btn[data-cid]').forEach((b) => pos.set(b.dataset.cid!, b.offsetLeft));
+    const prev = prevPos.current;
+    if (el && prev.round === round && pos.size < prev.pos.size) {
+      el.querySelectorAll<HTMLElement>('.pc-btn[data-cid]').forEach((b) => {
+        const was = prev.pos.get(b.dataset.cid!);
+        const dx = was === undefined ? 0 : was - b.offsetLeft;
+        if (Math.abs(dx) > 1)
+          b.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], {
+            duration: Math.max(80, 650 * SPEED),
+            easing: 'cubic-bezier(.22,.8,.25,1)',
+          });
+      });
+    }
+    prevPos.current = { round, pos };
+  });
+
+  const footer = (
+    <footer className="app-footer pg-footer">
+      <span>&copy; {new Date().getFullYear()} Bonus Card Game by PJ4</span>
+      <span className="app-footer-sep" aria-hidden="true">&middot;</span>
+      <span>Your game is saved only in this browser</span>
+      <span className="app-footer-sep" aria-hidden="true">&middot;</span>
+      <span className="app-footer-version" title="Version running">{VERSION_LABEL}</span>
+    </footer>
   );
 
   // ---------------------------------------------------------------- setup screen
@@ -334,11 +476,21 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
               ))}
             </div>
           </div>
+          <div className="pg-field">
+            <span>Bot Skill Level</span>
+            <div className="pg-seg">
+              {BOT_LEVELS.map((l) => (
+                <button key={l} className={setup.level === l ? 'active' : ''} onClick={() => setSetup({ ...setup, level: l })}>
+                  {LEVEL_LABEL[l]}
+                </button>
+              ))}
+            </div>
+          </div>
           <p className="pg-hint">
             {roundCardCounts(setup.count)[0]} cards in the first round, down to 1, then a blind round with one face-down card.
           </p>
           <div className="pg-actions">
-            <button className="pg-btn primary" onClick={startGame}>Deal me in</button>
+            <button className="pg-btn primary" onClick={startGame}>Play Game vs Bots</button>
             <button className="pg-btn" onClick={onExit}>Back to scorecard</button>
           </div>
           <details className="pg-rules">
@@ -352,6 +504,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
             </ul>
           </details>
         </div>
+        {footer}
       </div>
     );
   }
@@ -475,6 +628,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
                 </div>
               </div>
               <div
+                data-seat={i}
                 className={`pg-slot ${sweeping !== null ? 'sweep' : ''}`}
                 style={{ ['--dx' as string]: sweeping !== null ? sweeping - i : 0 }}
               >
@@ -482,7 +636,8 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
                   <PlayingCard
                     key={cardId(slot.card) + (slot.held ? 'h' : 'p')}
                     card={slot.card}
-                    className={`${slot.held ? 'held' : `thrown ${s.isHuman ? 'from-below' : 'from-above'}`} ${isWin && !slot.held && winnerNow === i ? 'is-winner' : ''}`}
+                    ref={s.isHuman && !slot.held ? glide : undefined}
+                    className={`${slot.held ? 'held' : s.isHuman ? 'is-mine' : 'thrown from-above'} ${isWin && !slot.held && winnerNow === i ? 'is-winner' : ''}`}
                   />
                 )}
               </div>
@@ -490,42 +645,6 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
           );
         })}
       </div>
-
-      {/* your hand */}
-      <div className="pg-hand" key={hand.roundIndex} style={{ ['--n' as string]: Math.max(myHand.length, 2) }}>
-        {blind ? (
-          myHand.length > 0 && (
-            <button
-              className={`pc-btn blind ${hand.phase === 'bidding' ? 'is-locked' : ''} ${humanPlays ? 'playable' : ''} ${selected ? 'is-selected' : ''}`}
-              style={{ ['--i' as string]: 0 }}
-              onClick={() => (humanPlays ? (selected ? doPlay(myHand[0]) : setSelected(myHand[0])) : undefined)}
-              aria-label="Your blind card"
-            >
-              <PlayingCard faceDown />
-              <span className="pg-blind-label">Your blind card</span>
-            </button>
-          )
-        ) : (
-          myHand.map((c, i) => {
-            const isLegal = humanPlays && legal.some((l) => sameCard(l, c));
-            const isSel = selected !== null && sameCard(selected, c);
-            return (
-              <button
-                key={cardId(c)}
-                className={`pc-btn ${isLegal ? 'playable' : ''} ${humanPlays && !isLegal ? 'is-illegal' : ''} ${hand.phase === 'bidding' ? 'is-locked' : ''} ${isSel ? 'is-selected' : ''}`}
-                style={{ ['--i' as string]: i }}
-                disabled={hand.phase === 'bidding' || (humanPlays && !isLegal)}
-                onClick={() => clickCard(c)}
-                aria-label={`${cardName(c)}${isLegal ? ', playable' : ''}`}
-              >
-                <PlayingCard card={c} />
-              </button>
-            );
-          })
-        )}
-      </div>
-      <div className={`pg-status ${humanBids || humanPlays ? 'is-you' : ''}`}>{status}</div>
-
 
       {/* bidding */}
       {humanBids && (
@@ -553,6 +672,43 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
         </div>
       )}
 
+      {/* your hand */}
+      <div className={`pg-hand ${humanPlays ? "" : "is-wait"}`} ref={handRef} key={`${dealNo}-${hand.roundIndex}`} style={{ ['--n' as string]: Math.max(myHand.length, 2) }}>
+        {blind ? (
+          myHand.length > 0 && (
+            <button
+              className={`pc-btn blind ${hand.phase === 'bidding' ? 'is-locked' : ''} ${humanPlays ? 'playable' : ''} ${selected ? 'is-selected' : ''}`}
+              style={{ ['--i' as string]: 0 }}
+              onClick={() => (humanPlays ? (selected ? doPlay(myHand[0]) : setSelected(myHand[0])) : undefined)}
+              aria-label="Your blind card"
+            >
+              <PlayingCard faceDown />
+              <span className="pg-blind-label">Your blind card</span>
+            </button>
+          )
+        ) : (
+          myHand.map((c, i) => {
+            const isLegal = humanPlays && legal.some((l) => sameCard(l, c));
+            const isSel = selected !== null && sameCard(selected, c);
+            return (
+              <button
+                key={cardId(c)}
+                data-cid={cardId(c)}
+                className={`pc-btn ${isLegal ? 'playable' : ''} ${humanPlays && !isLegal ? 'is-illegal' : ''} ${hand.phase === 'bidding' ? 'is-locked' : ''} ${isSel ? 'is-selected' : ''}`}
+                style={{ ['--i' as string]: i }}
+                disabled={hand.phase === 'bidding' || (humanPlays && !isLegal)}
+                onClick={() => clickCard(c)}
+                aria-label={`${cardName(c)}${isLegal ? ', playable' : ''}`}
+              >
+                <PlayingCard card={c} />
+              </button>
+            );
+          })
+        )}
+      </div>
+      <div className={`pg-status ${humanBids || humanPlays ? 'is-you' : ''}`}>{status}</div>
+
+
       {/* trick log */}
       {hand.tricks.length > 0 && (
         <div className="pg-panel">
@@ -569,9 +725,13 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
                     style={{ ['--c' as string]: seats[p.player].color }}
                   >
                     {cardName(p.card)}
+                    {!seats[p.player].isHuman && <Bot size={11} className="pg-bot-icon pg-bot-mini" aria-label="computer player" />}
                   </span>
                 ))}
-                <span className="pg-tw">→ {seats[t.winner].name}</span>
+                <span className="pg-tw">
+                  → {seats[t.winner].name}
+                  {!seats[t.winner].isHuman && <Bot size={14} className="pg-bot-icon" aria-label="computer player" />}
+                </span>
               </li>
             ))}
           </ol>
@@ -581,7 +741,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
       {showScore && (
         <div className="pg-panel">
           <h3>Scorecard</h3>
-          <Scorecard players={players} rounds={rounds} dealerOf={dealerOf} currentRound={stage === 'over' ? -1 : hand.roundIndex} />
+          <Scorecard botIds={seats.filter((x) => !x.isHuman).map((x) => x.id)} players={players} rounds={rounds} dealerOf={dealerOf} currentRound={stage === 'over' ? -1 : hand.roundIndex} />
         </div>
       )}
 
@@ -682,6 +842,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
         onConfirm={() => { setConfirmQuit(false); setCelebrate(false); setStage('setup'); }}
         onCancel={() => setConfirmQuit(false)}
       />
+      {footer}
     </div>
   );
 }

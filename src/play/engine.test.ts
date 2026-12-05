@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  blockedBid, botBid, botCard, dealHand, isTrickComplete, legalBids, legalCards, placeBid, playCard,
+  BOT_LEVELS, blockedBid, botBid, botCard, dealHand, isTrickComplete, legalBids, legalCards, placeBid, playCard,
   resolveTrick, roundCardCounts, trickWinner, tricksInRound, type HandState,
 } from './engine';
 import { createDeck, sameCard } from './cards';
@@ -142,4 +142,27 @@ describe('whole games with bots', () => {
   it('uses a full 52-card deck', () => {
     expect(createDeck()).toHaveLength(52);
   });
+});
+
+describe('bot skill levels', () => {
+  for (const level of BOT_LEVELS) {
+    it(`${level} bots only make legal estimates and cards through a whole game`, () => {
+      const n = 5;
+      roundCardCounts(n).forEach((c, r) => {
+        let s = dealHand(n, r, c, r % n);
+        while (s.phase === 'bidding') {
+          const b = botBid(s, s.turn, level);
+          expect(legalBids(s, s.turn)).toContain(b);
+          s = placeBid(s, s.turn, b);
+        }
+        while (s.phase === 'playing') {
+          if (isTrickComplete(s)) { s = resolveTrick(s); continue; }
+          const card = botCard(s, s.turn, level);
+          expect(legalCards(s, s.turn).some((l) => l.suit === card.suit && l.rank === card.rank)).toBe(true);
+          s = playCard(s, s.turn, card);
+        }
+        expect(s.tricksWon.reduce((a, b) => a + b, 0)).toBe(tricksInRound(c));
+      });
+    });
+  }
 });

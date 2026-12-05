@@ -52,7 +52,7 @@ import {
 } from './game/bonusRules';
 import { downloadResultsImage } from './game/resultsImage';
 import { demoStep } from './game/demo';
-import { playAlert, playChime, playSuccess, setSoundEnabled } from './game/sound';
+import { playAlert, playChime, playSuccess, setSoundEnabled, isSoundEnabled, subscribeSound } from './game/sound';
 import { pickDemoNames } from './game/demoNames';
 import { ColorPicker } from './components/ColorPicker';
 import { VERSION_LABEL } from './version';
@@ -206,6 +206,9 @@ export default function App() {
   useEffect(() => {
     setSoundEnabled(soundOn);
   }, [soundOn]);
+
+  // the card game has its own sound button: follow it
+  useEffect(() => subscribeSound(() => setSoundOn(isSoundEnabled())), []);
 
 
   const startingCards = getStartingCards(players.length);
