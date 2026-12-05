@@ -3,7 +3,6 @@ import { Bot, Eye, LogOut, RotateCcw, Volume2, VolumeX } from 'lucide-react';
 import { Confetti } from '../components/Confetti';
 import { ConfirmModal } from '../components/ConfirmModal';
 import {
-  calculateRoundScore,
   createEmptyRounds,
   getDealerIndexForRound,
   getMedalTier,
@@ -593,7 +592,7 @@ export function PlayGame({
             <ul>
               <li>Each round everyone is dealt the same number of cards.</li>
               <li>Starting left of the dealer, each player gives an estimate of how many tricks they expect to win. The dealer goes last and may not make the estimates add up to the number of tricks.</li>
-              <li>The player left of the dealer leads. You must follow the led suit if you can; otherwise play anything. The highest card of the led suit wins the trick (Ace is high). The highest estimate in each round picks a <b>wildcard suit</b>: if you have none of the led suit you may play any card (a pass) or a wildcard, which beats every other suit; the higher wildcard wins.</li>
+              <li>The player with the highest estimate (who names the wildcard) leads the first trick. You must follow the led suit if you can; otherwise play anything. The highest card of the led suit wins the trick (Ace is high). The highest estimate in each round picks a <b>wildcard suit</b>: if you have none of the led suit you may play any card (a pass) or a wildcard, which beats every other suit; the higher wildcard wins.</li>
               <li>Score: win exactly your estimate = <b>10 + tricks</b>; miss = just the tricks you won.</li>
               <li>The last round is blind: one card each, you cannot see your own but you can see everyone else’s.</li>
             </ul>
@@ -664,7 +663,7 @@ export function PlayGame({
           <span className="pg-badge">{blind ? 0 : hand.cards}</span>
           <div>
             <div className="pg-bar-title">
-              Round {hand.roundIndex + 1} <small>of {counts.length}</small>
+              Round {hand.roundIndex + 1}
             </div>
             <div className="pg-bar-sub">
               {blind ? 'Blind round' : `${hand.cards} cards each`}
@@ -872,13 +871,12 @@ export function PlayGame({
               <tbody>
                 {seats.map((s, i) => {
                   const exact = isExactEstimateHit(hand.bids[i], hand.tricksWon[i]);
-                  const pts = calculateRoundScore(hand.bids[i], hand.tricksWon[i]) ?? 0;
                   return (
                     <tr key={s.id} className={exact ? 'hit' : ''} style={{ ['--d' as string]: `${i * 90}ms` }}>
                       <td><span className="pg-dot" style={{ background: s.color }} /> {s.isHuman ? 'You' : s.name}</td>
                       <td>{hand.bids[i]}</td>
                       <td>{hand.tricksWon[i]}</td>
-                      <td className="pts">{exact ? <>+{pts} <small>exact!</small></> : `+${pts}`}</td>
+                      <td className="pts">{exact ? '+10' : '0'}</td>
                       <td><b>{stats[s.id]?.total ?? 0}</b></td>
                     </tr>
                   );

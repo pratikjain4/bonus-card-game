@@ -117,7 +117,7 @@ export function wildcardChooser(state: HandState): number {
 /** The chooser names the wildcard suit and play begins. */
 export function chooseWildcard(state: HandState, player: number, suit: Suit): HandState {
   if (state.phase !== 'wildcard' || state.turn !== player) throw new Error('Not this player’s turn to choose the wildcard');
-  const first = (state.dealer + 1) % state.hands.length;
+  const first = player; // whoever estimated highest and named the wildcard leads the first trick
   return { ...state, trump: suit, phase: 'playing', turn: first, leader: first };
 }
 
@@ -445,7 +445,7 @@ export function botWildcard(state: HandState, player: number, level: BotLevel = 
   const unseen = unseenCards(state, player);
   const voids = state.hands.map(() => new Set<Suit>());
   const totals = new Map<Suit, number>(SUITS.map((x) => [x, 0]));
-  const first = (state.dealer + 1) % state.hands.length;
+  const first = player; // the wildcard chooser leads
   let runs = 0;
   const t0 = performance.now();
   while (runs < 12 || (runs < 120 && performance.now() - t0 < SEARCH_MS)) {

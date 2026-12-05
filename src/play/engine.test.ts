@@ -202,13 +202,13 @@ describe('wildcard', () => {
     expect(s.phase).toBe('wildcard');
     expect(s.turn).toBe(2);
   });
-  it('only the chooser can name it, then play starts left of the dealer', () => {
+  it('only the chooser can name it, then the chooser leads', () => {
     const s = bidAll(dealHand(4, 0, 5, 3, seeded(6)), [1, 2, 1, 2]);
     expect(() => chooseWildcard(s, 0, 'H')).toThrow();
     const t = chooseWildcard(s, s.turn, 'H');
     expect(t.trump).toBe('H');
     expect(t.phase).toBe('playing');
-    expect(t.turn).toBe(0);
+    expect(t.turn).toBe(s.turn); // the chooser leads, not the player left of the dealer
   });
   it('a wildcard beats the led suit and the higher wildcard wins', () => {
     const t = (...c: [number, 'S' | 'H' | 'D' | 'C', number][]) =>
