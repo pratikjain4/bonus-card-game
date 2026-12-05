@@ -78,3 +78,22 @@
   .gp-code { font-size: 1.6rem; }
   .gp-link-row { flex-direction: column; }
 }
+
+.gp-tabs { position: relative; display: flex; gap: 4px; padding: 4px; margin: 4px 0 14px; border-radius: 12px; background: var(--bg-surface-subtle); border: 1px solid var(--border-subtle); }
+.gp-tabs::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 6px); border-radius: 9px; background: var(--accent-primary); box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .28s cubic-bezier(.4, 0, .2, 1); }
+.gp-tabs[data-mode='create']::before { transform: translateX(calc(100% + 4px)); }
+.gp-tabs button { position: relative; flex: 1; min-height: 42px; border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); font: inherit; font-weight: 700; cursor: pointer; transition: color .28s; }
+.gp-tabs button.on { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .gp-tabs::before, .gp-tabs button { transition: none; } }
+.gp-home { text-align: left; }
+.gp-home h1 { margin-bottom: 14px; }
+.gp-home .pg-field { text-align: left; }
+.gp-home .gp-stack { margin-top: 14px; }
+.gp-home .gp-stack .pg-btn { width: 100%; min-height: 48px; }
+.gp-home .pg-hint { text-align: left; margin: 12px 0 0; }
+.gp-back { margin-top: 28px; }
+.gp-back .pg-btn { width: 100%; min-height: 48px; }
+.gp-home .pg-field > span { text-transform: none; letter-spacing: 0; font-size: .9rem; }
+.gp-home .gp-code-input { letter-spacing: normal; font-family: inherit; font-weight: 500; }
+.gp-countdown { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 18px 0; color: var(--text-secondary); font-weight: 600; }
+.gp-countdown b { display: grid; place-items: center; min-width: 44px; height: 44px; border-radius: 50%; background: var(--accent-primary); color: #fff; font-size: 1.3rem; font-variant-numeric: tabular-nums; }

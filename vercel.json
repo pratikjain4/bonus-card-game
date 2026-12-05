@@ -1,6 +1,7 @@
 {
   "rewrites": [
     { "source": "/game-options", "destination": "/index.html" },
+    { "source": "/scoreboard", "destination": "/index.html" },
     { "source": "/play-vs-bots", "destination": "/index.html" },
     { "source": "/play-vs-bots/game", "destination": "/index.html" },
     { "source": "/group-play", "destination": "/index.html" },

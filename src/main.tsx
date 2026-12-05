@@ -4,17 +4,18 @@ import './index.css';
 import App from './App.tsx';
 import { GroupHome, GroupRoom } from './group/GroupGame';
 import { ModeSelect } from './play/ModeSelect';
+import { Notice } from './play/Notice';
 import { PlayGame, type PlayRoute } from './play/PlayGame';
 
 // Where each screen lives in the address bar:
-//   /                      the scorecard
-//   /game-options          choose Play vs Bots or Group Play
+//   /                      the start page: Scoreboard only, Play vs Bots or Group Play (/game-options is the same page)
+//   /scoreboard            the scorecard
 //   /play-vs-bots          Play vs Bots: setup          /play-vs-bots/game   Play vs Bots: a game in progress
 //   /group-play            Group Play: create or join a room
 //   /room/abcd2345         inside a room (this is the link friends are sent)
 type Route =
-  | { name: 'home' }
-  | { name: 'modes' }
+  | { name: 'home' } // the start page with the three choices
+  | { name: 'scoreboard' }
   | { name: 'bots'; play: PlayRoute }
   | { name: 'group' }
   | { name: 'room'; code: string };
@@ -24,7 +25,7 @@ const BOTS_PATHS: Record<PlayRoute, string> = { select: '/play-vs-bots', play: '
 const routeFromPath = (): Route => {
   const path = window.location.pathname.replace(/\/+$/, '');
   const lower = path.toLowerCase();
-  if (lower === '/game-options') return { name: 'modes' };
+  if (lower === '/scoreboard') return { name: 'scoreboard' };
   if (lower === BOTS_PATHS.play) return { name: 'bots', play: 'play' };
   if (lower === BOTS_PATHS.select) return { name: 'bots', play: 'select' };
   if (lower === '/group-play') return { name: 'group' };
@@ -34,11 +35,12 @@ const routeFromPath = (): Route => {
 };
 
 const pathOf = (r: Route) =>
-  r.name === 'modes' ? '/game-options' : r.name === 'bots' ? BOTS_PATHS[r.play] : r.name === 'group' ? '/group-play' : r.name === 'room' ? `/room/${r.code}` : '/';
+  r.name === 'scoreboard' ? '/scoreboard' : r.name === 'bots' ? BOTS_PATHS[r.play] : r.name === 'group' ? '/group-play' : r.name === 'room' ? `/room/${r.code}` : '/';
 
-// The scorecard app stays mounted underneath, so its saved game and theme are untouched.
+// The scorecard app stays mounted underneath every screen, so its saved game and theme are untouched.
 function Root() {
   const [route, setRoute] = useState<Route>(routeFromPath);
+  const [notice, setNotice] = useState<string | null>(null); // a short pop-up shown over whatever screen is up
 
   // the browser's back / forward buttons move between the screens
   useEffect(() => {
@@ -49,8 +51,13 @@ function Root() {
 
   // the tab title follows the screen
   useEffect(() => {
-    document.title = route.name === 'home' ? 'Bonus Scoreboard' : 'Bonus Card Game';
+    document.title = route.name === 'scoreboard' ? 'Bonus Scoreboard' : 'Bonus Card Game';
   }, [route]);
+
+  // the old /game-options address is the start page now
+  useEffect(() => {
+    if (window.location.pathname.toLowerCase().replace(/\/+$/, '') === '/game-options') window.history.replaceState(null, '', '/');
+  }, []);
 
   const go = (next: Route, replace = false) => {
     const url = pathOf(next);
@@ -61,24 +68,24 @@ function Root() {
 
   return (
     <>
-      <App onPlay={() => go({ name: 'modes' })} />
-      {route.name === 'modes' && (
+      <App onExit={() => go({ name: 'home' })} />
+      {route.name === 'home' && (
         <ModeSelect
+          onScoreboard={() => go({ name: 'scoreboard' })}
           onBots={() => go({ name: 'bots', play: 'select' })}
           onGroup={() => go({ name: 'group' })}
-          onExit={() => go({ name: 'home' })}
         />
       )}
       {route.name === 'bots' && (
         <PlayGame
           route={route.play}
           onRoute={(r, replace) => go({ name: 'bots', play: r }, replace)}
-          onExit={() => go({ name: 'home' })}
-          onBack={() => go({ name: 'modes' })}
+          onExit={() => go({ name: 'scoreboard' })}
+          onBack={() => go({ name: 'home' })}
         />
       )}
       {route.name === 'group' && (
-        <GroupHome onRoom={(code) => go({ name: 'room', code })} onBack={() => go({ name: 'modes' })} />
+        <GroupHome onRoom={(code) => go({ name: 'room', code })} onBack={() => go({ name: 'home' })} />
       )}
       {route.name === 'room' && (
         <GroupRoom
@@ -86,8 +93,13 @@ function Root() {
           code={route.code}
           onHome={() => go({ name: 'home' })}
           onBack={() => go({ name: 'group' })}
+          onRoomDeleted={() => {
+            go({ name: 'home' }, true);
+            setNotice('The host left, so the game room was deleted.');
+          }}
         />
       )}
+      {notice && <Notice message={notice} onClose={() => setNotice(null)} />}
     </>
   );
 }

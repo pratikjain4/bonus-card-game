@@ -5,6 +5,15 @@ import { CLOSE, type ClientMsg, type HelloMsg, type RoomView, type ServerMsg } f
 const tokenKey = (code: string) => `bonus-room-${code}`;
 export const hasSeatToken = (code: string) => !!localStorage.getItem(tokenKey(code));
 
+/** An unknown room code is looked for this many more times, this far apart, before it is called missing. */
+const MISS_RETRIES = 3;
+const MISS_RETRY_MS = 1200;
+
+/** `ended.code` when the server could not be reached at all (never connected, several tries). */
+export const UNREACHABLE = 0;
+const UNREACHABLE_TRIES = 4;
+const CONNECT_TIMEOUT_MS = 8000;
+
 export type RoomStatus = 'connecting' | 'open' | 'reconnecting' | 'ended';
 
 export interface RoomClient {
@@ -37,6 +46,9 @@ export function useRoom(code: string, name: string | null): RoomClient {
     if (name === null) return;
     let stopped = false;
     let attempt = 0;
+    let missTries = 0; // times in a row the server said "no such room" before we ever got in
+    let seenView = false;
+    let failedTries = 0; // connections in a row that never even opened, before we ever got in
     let retryTimer = 0;
     let watchdog = 0;
     let lastHeard = Date.now();
@@ -49,8 +61,13 @@ export function useRoom(code: string, name: string | null): RoomClient {
       window.clearTimeout(retryTimer);
       const ws = new WebSocket(roomSocketUrl(code));
       wsRef.current = ws;
+      let opened = false;
+      // a connection that hangs without ever opening counts as a failed try
+      const hang = window.setTimeout(() => { if (!opened) ws.close(); }, CONNECT_TIMEOUT_MS);
 
       ws.onopen = () => {
+        opened = true;
+        window.clearTimeout(hang);
         lastHeard = Date.now();
         const hello: HelloMsg = { t: 'hello', name, token: localStorage.getItem(tokenKey(code)) ?? '' };
         ws.send(JSON.stringify(hello));
@@ -69,6 +86,7 @@ export function useRoom(code: string, name: string | null): RoomClient {
           localStorage.setItem(tokenKey(code), msg.token);
         } else if (msg.t === 'view') {
           attempt = 0;
+          seenView = true;
           setView(msg.view);
           setStatus('open');
         } else if (msg.t === 'error') {
@@ -79,8 +97,16 @@ export function useRoom(code: string, name: string | null): RoomClient {
       };
 
       ws.onclose = (e) => {
+        window.clearTimeout(hang);
         if (wsRef.current === ws) wsRef.current = null;
         if (stopped) return;
+        if (e.code === CLOSE.notFound && !seenView && missTries < MISS_RETRIES) {
+          // maybe the room is only just being made (or the network hiccuped): look again a few times before giving up
+          missTries++;
+          setStatus('connecting');
+          retryTimer = window.setTimeout(connect, MISS_RETRY_MS);
+          return;
+        }
         const fatal = Object.values(CLOSE).includes(e.code as never);
         if (fatal) {
           // the room is gone, or this browser's seat is: the saved token is no use any more
@@ -88,6 +114,13 @@ export function useRoom(code: string, name: string | null): RoomClient {
           stopped = true;
           window.clearInterval(watchdog);
           setEnded({ code: e.code, reason: e.reason });
+          setStatus('ended');
+          return;
+        }
+        if (!opened && !seenView && ++failedTries >= UNREACHABLE_TRIES) {
+          stopped = true;
+          window.clearInterval(watchdog);
+          setEnded({ code: UNREACHABLE, reason: 'Could not reach the game server.' });
           setStatus('ended');
           return;
         }

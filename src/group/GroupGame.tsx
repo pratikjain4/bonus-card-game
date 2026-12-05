@@ -5,6 +5,7 @@ import { Bot, Check, Copy, Crown, LogOut, Share2, UserMinus, WifiOff } from 'luc
 import { useAllowPullToRefresh } from '../play/usePullToRefresh';
 import { useWakeLock } from '../game/useWakeLock';
 import { setSoundEnabled } from '../game/sound';
+import { ConfirmModal } from '../components/ConfirmModal';
 import { HowToPlay } from '../play/HowToPlay';
 import { GameView } from '../play/GameView';
 import { SuitIcon } from '../play/SuitIcon';
@@ -22,12 +23,16 @@ import {
   normalizeRoomCode,
   type RoomView,
 } from './protocol';
-import { hasSeatToken, useRoom, type RoomClient } from './useRoom';
+import { hasSeatToken, UNREACHABLE, useRoom, type RoomClient } from './useRoom';
 import './group.css';
 
 const NAME_KEY = 'bonus-play-name';
 const readyKey = (code: string) => `bonus-room-ready-${code}`;
 const BOT_LABEL = { basic: 'Basic', intermediate: 'Intermediate', expert: 'Expert' } as const;
+/** Set when a room could not be found, so the Group Play screen can say so after sending the person back. */
+const GONE_KEY = 'bonus-group-notice';
+const GONE_COUNTDOWN_S = 8; // seconds shown counting down
+const GONE_HOLD_MS = 1000; // then it stays this long at 0 before going back
 const spaced = (code: string) => `${code.slice(0, 4)} ${code.slice(4)}`;
 
 // ---------------------------------------------------------------- create / join
@@ -36,8 +41,13 @@ export function GroupHome({ onRoom, onBack }: { onRoom: (code: string) => void; 
   useAllowPullToRefresh();
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
   const [code, setCode] = useState('');
+  const [mode, setMode] = useState<'join' | 'create'>('join');
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => {
+    const gone = sessionStorage.getItem(GONE_KEY) ?? '';
+    sessionStorage.removeItem(GONE_KEY);
+    return gone;
+  });
 
   const enter = (roomCode: string) => {
     localStorage.setItem(NAME_KEY, name.trim());
@@ -68,55 +78,61 @@ export function GroupHome({ onRoom, onBack }: { onRoom: (code: string) => void; 
   return (
     <div className="pg-root">
       <Topbar subtitle="Group Play" onBrand={onBack} />
-      <div className="pg-setup">
-        <div className="pg-setup-suits" aria-hidden="true">
-          <span><SuitIcon suit="S" /></span><span className="r"><SuitIcon suit="H" /></span><span><SuitIcon suit="C" /></span><span className="r"><SuitIcon suit="D" /></span>
-        </div>
+      <div className="pg-setup gp-home">
         <h1>Group Play</h1>
-        <p className="pg-lead">Play with friends on their own phones or laptops. Make a room, then share its link.</p>
         {!SERVER_URL ? (
           <p className="gp-error">Group Play is not set up on this site yet.</p>
         ) : (
           <>
+            <div className="gp-tabs" data-mode={mode} role="tablist" aria-label="Join or create a room">
+              <button role="tab" aria-selected={mode === 'join'} className={mode === 'join' ? 'on' : ''} onClick={() => { setMode('join'); setError(''); }}>Join a room</button>
+              <button role="tab" aria-selected={mode === 'create'} className={mode === 'create' ? 'on' : ''} onClick={() => { setMode('create'); setError(''); }}>Create a room</button>
+            </div>
             <label className="pg-field">
               <span>Your name</span>
               <input
                 value={name}
                 maxLength={MAX_NAME_LENGTH}
-                placeholder="Your name"
+                placeholder="e.g. Asha"
                 onFocus={(e) => { const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
-            <div className="pg-actions gp-stack">
-              <button className="pg-btn primary" disabled={busy || !name.trim()} onClick={create}>
-                {busy ? 'Creating…' : 'Create room'}
-              </button>
-            </div>
-            <div className="gp-or"><span>or join a friend’s room</span></div>
-            <div className="gp-join">
-              <input
-                className="gp-code-input"
-                value={code}
-                maxLength={12}
-                placeholder="Room code"
-                autoCapitalize="none"
-                autoCorrect="off"
-                spellCheck={false}
-                aria-label="Room code"
-                onChange={(e) => { setCode(e.target.value.toLowerCase()); setError(''); }}
-                onKeyDown={(e) => e.key === 'Enter' && name.trim() && join()}
-              />
-              <button className="pg-btn" disabled={!name.trim() || !code.trim()} onClick={join}>Join room</button>
-            </div>
+            {mode === 'join' ? (
+              <>
+                <label className="pg-field">
+                  <span>Room code</span>
+                  <input
+                    className="gp-code-input"
+                    value={code}
+                    maxLength={12}
+                    placeholder="8 letters, like k7x2p9qa"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    onChange={(e) => { setCode(e.target.value.toLowerCase()); setError(''); }}
+                    onKeyDown={(e) => e.key === 'Enter' && name.trim() && code.trim() && join()}
+                  />
+                </label>
+                <div className="pg-actions gp-stack">
+                  <button className="pg-btn primary" disabled={!name.trim() || !code.trim()} onClick={join}>Join room</button>
+                </div>
+                <p className="pg-hint">Got a link? Just open it, no code needed.</p>
+              </>
+            ) : (
+              <>
+                <p className="pg-hint">This makes a brand-new room with its own code. Then share the link with your friends.</p>
+                <div className="pg-actions gp-stack">
+                  <button className="pg-btn primary" disabled={busy || !name.trim()} onClick={create}>
+                    {busy ? 'Creating…' : 'Create room'}
+                  </button>
+                </div>
+              </>
+            )}
             {error && <p className="gp-error" role="alert">{error}</p>}
-            <p className="pg-hint">Tip: if a friend sent you a link, just open it.</p>
           </>
         )}
-        <div className="pg-actions">
-          <button className="pg-btn" onClick={onBack}>Back</button>
-        </div>
-        <HowToPlay />
+        <div className="pg-actions gp-back"><button className="pg-btn" onClick={onBack}>Back</button></div>
       </div>
       <PlayFooter note="Group games need an internet connection" />
     </div>
@@ -125,7 +141,18 @@ export function GroupHome({ onRoom, onBack }: { onRoom: (code: string) => void; 
 
 // ---------------------------------------------------------------- inside a room
 
-export function GroupRoom({ code, onHome, onBack }: { code: string; onHome: () => void; onBack: () => void }) {
+export function GroupRoom({
+  code,
+  onHome,
+  onBack,
+  onRoomDeleted,
+}: {
+  code: string;
+  onHome: () => void;
+  onBack: () => void;
+  /** The host left, which deletes the room: the app goes back to the game menu and says so. */
+  onRoomDeleted: () => void;
+}) {
   useAllowPullToRefresh();
   // a person who opened an invite link has not given their name yet; one who came from the "Group Play" screen, or is
   // coming back to a seat they already hold, goes straight in
@@ -140,6 +167,18 @@ export function GroupRoom({ code, onHome, onBack }: { code: string; onHome: () =
   }, []);
   useWakeLock(!!room.view && room.view.stage !== 'lobby'); // the screen stays on during a game
 
+  // the host chose Leave: the room is gone for everybody
+  const deleted = room.ended?.code === CLOSE.hostLeft;
+  useEffect(() => {
+    if (!deleted) return;
+    sessionStorage.removeItem(readyKey(code));
+    onRoomDeleted();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deleted]);
+
+  const missing = !room.view && (room.ended?.code === CLOSE.notFound || room.ended?.code === UNREACHABLE);
+  const unreachable = room.ended?.code === UNREACHABLE;
+
   const leave = (to: 'group' | 'home' = 'group') => {
     room.leave();
     sessionStorage.removeItem(readyKey(code));
@@ -147,10 +186,27 @@ export function GroupRoom({ code, onHome, onBack }: { code: string; onHome: () =
     else onBack();
   };
 
-  if (!SERVER_URL) return <Message title="Group Play is not set up" text="This site has no game server configured yet." onBack={onBack} />;
-  if (!isRoomCode(code)) return <Message title="That link does not look right" text="Room codes have 8 letters and numbers." onBack={onBack} />;
+  if (!SERVER_URL) return <Message title="Group Play is not set up" text="This site has no game server configured yet." onBack={onBack} onHome={onHome} />;
+  if (!isRoomCode(code)) return <Message title="That link does not look right" text="Room codes have 8 letters and numbers." onBack={onBack} onHome={onHome} />;
 
-  if (name === null) return <NameGate code={code} onName={(n) => { localStorage.setItem(NAME_KEY, n); setName(n); }} onBack={onBack} />;
+  if (name === null) return <NameGate code={code} onName={(n) => { localStorage.setItem(NAME_KEY, n); setName(n); }} onBack={onBack} onHome={onHome} />;
+
+  if (deleted) return null; // (already on its way to the game menu)
+
+  if (missing) {
+    return (
+      <MissingRoom
+        code={code}
+        unreachable={unreachable}
+        onHome={onHome}
+        onBack={() => {
+          sessionStorage.setItem(GONE_KEY, unreachable ? 'We could not reach the game server. Check your internet connection and try again.' : `We could not find a room with the code ${spaced(code)}. Check the code and try again.`);
+          sessionStorage.removeItem(readyKey(code));
+          onBack();
+        }}
+      />
+    );
+  }
 
   if (room.ended) {
     const text =
@@ -163,7 +219,7 @@ export function GroupRoom({ code, onHome, onBack }: { code: string; onHome: () =
             : room.ended.code === CLOSE.left
               ? 'You left this room.'
               : 'This room has been closed.';
-    return <Message title="Can’t join this room" text={text} onBack={onBack} />;
+    return <Message title="Can’t join this room" text={text} onBack={onBack} onHome={onHome} />;
   }
 
   if (!room.view) {
@@ -191,10 +247,40 @@ export function GroupRoom({ code, onHome, onBack }: { code: string; onHome: () =
   );
 }
 
-function Message({ title, text, onBack }: { title: string; text: string; onBack: () => void }) {
+/** "No such room": counts down from a few seconds, stays a moment at 0, then goes back to the Group Play screen. */
+function MissingRoom({ code, unreachable, onBack, onHome }: { code: string; unreachable: boolean; onBack: () => void; onHome: () => void }) {
+  const [left, setLeft] = useState(GONE_COUNTDOWN_S);
+  useEffect(() => {
+    const t = window.setTimeout(left > 0 ? () => setLeft(left - 1) : onBack, left > 0 ? 1000 : GONE_HOLD_MS);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [left]);
   return (
     <div className="pg-root">
-      <Topbar subtitle="Group Play" onBrand={onBack} />
+      <Topbar subtitle="Group Play" onBrand={onHome} />
+      <div className="pg-setup">
+        <h1>{unreachable ? 'Can’t reach the game server' : 'Room not found'}</h1>
+        <p className="pg-lead">
+          {unreachable ? (
+            'We could not connect. Check your internet connection, then try again.'
+          ) : (
+            <>There is no room with the code <b className="gp-code-inline">{spaced(code)}</b>, or it has expired.</>
+          )}
+        </p>
+        <p className="gp-countdown" role="timer" aria-live="polite">
+          Going back in <b>{left}</b>
+        </p>
+        <div className="pg-actions"><button className="pg-btn primary" onClick={onBack}>Back to Group Play now</button></div>
+      </div>
+      <PlayFooter note="Group games need an internet connection" />
+    </div>
+  );
+}
+
+function Message({ title, text, onBack, onHome }: { title: string; text: string; onBack: () => void; onHome: () => void }) {
+  return (
+    <div className="pg-root">
+      <Topbar subtitle="Group Play" onBrand={onHome} />
       <div className="pg-setup">
         <h1>{title}</h1>
         <p className="pg-lead">{text}</p>
@@ -206,11 +292,11 @@ function Message({ title, text, onBack }: { title: string; text: string; onBack:
 }
 
 /** Shown to someone who opened an invite link: they pick a name, then join. */
-function NameGate({ code, onName, onBack }: { code: string; onName: (name: string) => void; onBack: () => void }) {
+function NameGate({ code, onName, onBack, onHome }: { code: string; onName: (name: string) => void; onBack: () => void; onHome: () => void }) {
   const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
   return (
     <div className="pg-root">
-      <Topbar subtitle="Group Play" onBrand={onBack} />
+      <Topbar subtitle="Group Play" onBrand={onHome} />
       <div className="pg-setup">
         <div className="pg-setup-suits" aria-hidden="true">
           <span><SuitIcon suit="S" /></span><span className="r"><SuitIcon suit="H" /></span><span><SuitIcon suit="C" /></span><span className="r"><SuitIcon suit="D" /></span>
@@ -251,6 +337,9 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
   const host = view.seats.find((s) => s.isHost);
   const count = view.seats.length;
   const enough = count >= MIN_ROOM_PLAYERS;
+  const [confirmLeave, setConfirmLeave] = useState<'group' | 'home' | null>(null);
+  // the host leaving deletes the room for everybody, so ask first; a guest just leaves
+  const tryLeave = (to: 'group' | 'home') => (isHost ? setConfirmLeave(to) : onLeave(to));
 
   const copy = async (what: 'link' | 'code') => {
     const text = what === 'link' ? link : view.code;
@@ -267,8 +356,8 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
 
   return (
     <div className="pg-root">
-      <Topbar subtitle={`Room ${spaced(view.code)}`} onBrand={() => onLeave('home')}>
-        <button type="button" className="btn pg-nav-extra" onClick={() => onLeave('group')}>
+      <Topbar subtitle={`Room ${spaced(view.code)}`} onBrand={() => tryLeave('home')}>
+        <button type="button" className="btn pg-nav-extra" onClick={() => tryLeave('group')}>
           <LogOut size={15} className="pg-quit-icon" />
           Leave
         </button>
@@ -343,6 +432,15 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
         <HowToPlay />
       </div>
       <PlayFooter note="Group games need an internet connection" />
+      <ConfirmModal
+        open={confirmLeave !== null}
+        title={HOST_LEAVE_CONFIRM.title}
+        message={HOST_LEAVE_CONFIRM.message}
+        confirmLabel={HOST_LEAVE_CONFIRM.confirm}
+        cancelLabel="Stay"
+        onConfirm={() => { const to = confirmLeave ?? 'group'; setConfirmLeave(null); onLeave(to); }}
+        onCancel={() => setConfirmLeave(null)}
+      />
     </div>
   );
 }
@@ -380,10 +478,10 @@ function GroupTable({ view, room, onLeave }: { view: RoomView; room: RoomClient;
       onNextRound={isHost ? () => room.send({ t: 'next' }) : undefined}
       nextWaitingText={`Waiting for ${host?.name ?? 'the host'} to continue… (the next round starts by itself after a minute)`}
       onHome={() => onLeave('home')}
-      homeConfirm={LEAVE_CONFIRM}
+      homeConfirm={isHost ? HOST_LEAVE_CONFIRM : LEAVE_CONFIRM}
       onQuit={() => onLeave('group')}
       quitLabel="Leave"
-      quitConfirm={LEAVE_CONFIRM}
+      quitConfirm={isHost ? HOST_LEAVE_CONFIRM : LEAVE_CONFIRM}
       onNewGame={isHost ? () => room.send({ t: 'toLobby' }) : undefined}
       newGameConfirm={{
         title: 'Back to the waiting room?',
@@ -392,12 +490,18 @@ function GroupTable({ view, room, onLeave }: { view: RoomView; room: RoomClient;
       }}
       onPlayAgain={isHost ? () => room.send({ t: 'again' }) : undefined}
       overBefore={isHost ? [{ label: 'Waiting room', onClick: () => room.send({ t: 'toLobby' }) }] : []}
-      overAfter={[{ label: 'Leave room', onClick: () => onLeave('group') }]}
+      overAfter={[{ label: isHost ? 'Delete room' : 'Leave room', onClick: () => onLeave('group') }]}
       overNote={isHost ? undefined : `Waiting for ${host?.name ?? 'the host'} to start another game…`}
       onReplaceWithBot={isHost ? (i) => room.send({ t: 'kick', id: view.seats[i].id }) : undefined}
     />
   );
 }
+
+const HOST_LEAVE_CONFIRM = {
+  title: 'Leave and delete the room?',
+  message: 'You are the host: if you leave, the room is deleted for everybody and they are sent back to the game menu.',
+  confirm: 'Delete room',
+};
 
 const LEAVE_CONFIRM = {
   title: 'Leave this room?',

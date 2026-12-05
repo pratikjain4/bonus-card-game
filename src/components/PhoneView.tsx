@@ -70,8 +70,8 @@ export interface PhoneViewProps {
   onUnlockBids: (roundIndex: number) => void;
   onPlayerCountChange: (count: number) => void;
   onNewGame: () => void;
-  /** Opens the card game (play vs bots). */
-  onPlay?: () => void;
+  /** Leaves the scoreboard for the home page (the caller asks for confirmation first). */
+  onExit?: () => void;
   onToggleSound: () => void;
   onToggleDark: () => void;
   onSaveResults: () => void;
@@ -179,7 +179,7 @@ export function PhoneView({
   onUnlockBids,
   onPlayerCountChange,
   onNewGame,
-  onPlay,
+  onExit,
   onToggleSound,
   onToggleDark,
   onSaveResults,
@@ -265,7 +265,12 @@ export function PhoneView({
     <div className="ph-root">
       {/* Header */}
       <header className="ph-header">
-        <a className="brand brand-link ph-brand" href="/" title="Bonus Card Game home">
+        <a
+          className="brand brand-link ph-brand"
+          href="/"
+          title="Go to the home page"
+          onClick={onExit ? (e) => { e.preventDefault(); onExit(); } : undefined}
+        >
           <div className="brand-badge" aria-hidden="true">
             <span>♠</span>
             <span>♥</span>
@@ -911,16 +916,16 @@ export function PhoneView({
               New game
             </button>
 
-            {onPlay && (
+            {onExit && (
               <button
                 type="button"
-                className="ph-btn is-wide ph-btn-play"
+                className="ph-btn is-wide"
                 onClick={() => {
                   closeSheet();
-                  onPlay();
+                  onExit();
                 }}
               >
-                Play Game
+                Exit
               </button>
             )}
 

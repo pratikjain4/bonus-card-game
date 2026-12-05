@@ -142,7 +142,8 @@ function loadSavedState(): SavedState | null {
   }
 }
 
-export default function App({ onPlay }: { onPlay?: () => void } = {}) {
+/** `onExit` leaves the scoreboard for the start page (the page with the three choices). */
+export default function App({ onExit }: { onExit?: () => void } = {}) {
   const initial = useMemo(() => loadSavedState(), []);
 
   const [players, setPlayers] = useState<Player[]>(
@@ -176,6 +177,7 @@ export default function App({ onPlay }: { onPlay?: () => void } = {}) {
     null,
   );
   const [confirmNewGameOpen, setConfirmNewGameOpen] = useState(false);
+  const [confirmExitOpen, setConfirmExitOpen] = useState(false);
   const classicControlsRef = useRef<Record<string, HTMLButtonElement | null>>(
     {},
   );
@@ -801,7 +803,12 @@ export default function App({ onPlay }: { onPlay?: () => void } = {}) {
       {!isPhone && (
       <header className="topbar">
         <div className="topbar-inner">
-          <a className="brand brand-link" href="/" title="Bonus Card Game home">
+          <a
+            className="brand brand-link"
+            href="/"
+            title="Go to the home page"
+            onClick={onExit ? (e) => { e.preventDefault(); setConfirmExitOpen(true); } : undefined}
+          >
             <div className="brand-badge" aria-hidden="true">
               <span>♠</span>
               <span>♥</span>
@@ -899,9 +906,9 @@ export default function App({ onPlay }: { onPlay?: () => void } = {}) {
               Clear
             </button>
 
-            {onPlay && (
-              <button type="button" className="btn btn-play" onClick={onPlay}>
-                Play Game
+            {onExit && (
+              <button type="button" className="btn" onClick={() => setConfirmExitOpen(true)}>
+                Exit
               </button>
             )}
 
@@ -967,7 +974,7 @@ export default function App({ onPlay }: { onPlay?: () => void } = {}) {
 
       {isPhone ? (
         <PhoneView
-          onPlay={onPlay}
+          onExit={onExit ? () => setConfirmExitOpen(true) : undefined}
           players={players}
           rounds={rounds}
           roundSummaries={roundSummaries}
@@ -1818,6 +1825,19 @@ export default function App({ onPlay }: { onPlay?: () => void } = {}) {
           setPendingPlayerCount(null);
         }}
         onCancel={() => setPendingPlayerCount(null)}
+      />
+
+      <ConfirmModal
+        open={confirmExitOpen}
+        title="Exit the scoreboard?"
+        message="You will go back to the home page. Your scores stay saved on this device."
+        confirmLabel="Exit"
+        cancelLabel="Stay"
+        onConfirm={() => {
+          setConfirmExitOpen(false);
+          onExit?.();
+        }}
+        onCancel={() => setConfirmExitOpen(false)}
       />
 
       <ConfirmModal

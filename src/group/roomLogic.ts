@@ -62,6 +62,8 @@ export interface RoomState {
   due: number | null;
   /** Counter used to give every seat a unique id. */
   seatSeq: number;
+  /** Set when the host has left: the room is deleted and everybody is sent away. */
+  closed?: boolean;
 }
 
 // ---------------------------------------------------------------- timing (ms)
@@ -278,6 +280,8 @@ export function applyAction(room: RoomState, seatId: string, msg: ClientMsg, ctx
     }
 
     case 'leave':
+      // the host leaving deletes the room for everybody; anybody else just gives up their seat
+      if (isHost) return { ok: true, room: { ...room, closed: true, due: null, lastActive: ctx.now } };
       return touch(removePerson(room, seatId));
   }
   return fail('Unknown action.');

@@ -184,11 +184,19 @@ players[0].send({ t: 'kick', id: players[0].view.seats[3].id });
 await until(() => players[0].view.seats[3].bot, 'Di replaced by a bot');
 check(true, 'the host can hand a dropped player’s seat to a bot');
 
-// --- leaving as host passes the host role on
+// --- a guest leaving only frees their own seat (a bot takes over)
+players[1].send({ t: 'leave' });
+await until(() => players[1].closed, 'Bo leaves');
+await until(() => players[0].view.seats[1].bot, 'Bo replaced by a bot');
+check(players[0].view.seats.length === 4 && !players[2].closed, 'a guest leaving does not disturb the others');
+
+// --- the host leaving deletes the room for everybody
 players[0].send({ t: 'leave' });
-await until(() => players[0].closed, 'host leaves');
-await until(() => players[1].view.seats.find((s) => s.isHost)?.id === players[1].seatId, 'Bo becomes host');
-check(true, 'host role passes on when the host leaves');
+await until(() => players[2].closed, 'Cy is sent away');
+check(players[2].closed.code === 4006, 'when the host leaves, everybody else is closed out with 4006');
+const gone = new Client(code, 'Cy', players[2].token);
+await until(() => gone.closed, 'the deleted room cannot be joined');
+check(gone.closed.code === 4004, 'the deleted room no longer exists (4004)');
 
 for (const p of players) try { p.ws.close(); } catch {}
 console.log(failures ? `\n${failures} check(s) FAILED` : '\nAll checks passed');

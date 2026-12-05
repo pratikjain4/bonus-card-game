@@ -263,6 +263,15 @@ describe('leaving and dropping out', () => {
     expect(after.seats[3].bot).not.toBeNull();
   });
 
+  it('deletes the room for everybody when the host leaves, but not when anybody else does', () => {
+    const lobby = lobbyWith(['A', 'B', 'C']);
+    expect(must(applyAction(lobby, 'p0', { t: 'leave' }, ctxAt(2))).closed).toBe(true);
+    expect(must(applyAction(lobby, 'p1', { t: 'leave' }, ctxAt(2))).closed).toBeFalsy();
+    // the same in the middle of a game
+    expect(must(applyAction(started, 'p0', { t: 'leave' }, ctxAt(2))).closed).toBe(true);
+    expect(must(applyAction(started, 'p3', { t: 'leave' }, ctxAt(2))).closed).toBeFalsy();
+  });
+
   it('can go back to the lobby and start again', () => {
     const lobby = must(applyAction(started, 'p0', { t: 'toLobby' }, ctxAt(2)));
     expect(lobby.stage).toBe('lobby');

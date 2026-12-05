@@ -32,6 +32,23 @@ export function SoundButton() {
   );
 }
 
+function Brand({ onBrand, children }: { onBrand?: () => void; children: ReactNode }) {
+  if (!onBrand) return <div className="brand">{children}</div>;
+  return (
+    <a
+      className="brand brand-link"
+      href="/"
+      title="Go to the home page"
+      onClick={(e) => {
+        e.preventDefault();
+        onBrand();
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
 /** The header of every play screen: the brand on the left, the screen's own buttons and the mute button on the right. */
 export function Topbar({
   subtitle,
@@ -39,20 +56,15 @@ export function Topbar({
   children,
 }: {
   subtitle: string;
-  onBrand: () => void;
+  /** Where the brand goes; leave it out on the home page, where it is plain text. */
+  onBrand?: () => void;
   children?: ReactNode;
 }) {
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <a
-          className="brand brand-link"
-          href="/"
-          title="Back to the scorecard"
-          onClick={(e) => {
-            e.preventDefault();
-            onBrand();
-          }}
+        <Brand
+          onBrand={onBrand}
         >
           <div className="brand-badge" aria-hidden="true">
             <span>♠</span>
@@ -64,7 +76,7 @@ export function Topbar({
             <h1 className="brand-title">Bonus Card Game</h1>
             <p className="brand-subtitle">{subtitle}</p>
           </div>
-        </a>
+        </Brand>
         <div className="controls-bar">
           {children}
           <SoundButton />

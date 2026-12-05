@@ -114,4 +114,5 @@ export const CLOSE = {
   kicked: 4001,
   left: 4002,
   closed: 4005, // the room was shut down
+  hostLeft: 4006, // the host chose Leave, which deletes the room for everybody
 } as const;

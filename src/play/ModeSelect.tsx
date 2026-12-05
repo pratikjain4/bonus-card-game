@@ -1,13 +1,15 @@
-import { Bot, Users } from 'lucide-react';
+import { Bot, ClipboardList, Users } from 'lucide-react';
 import { PlayFooter, Topbar } from './Topbar';
 import { SuitIcon } from './SuitIcon';
+import { useAllowPullToRefresh } from './usePullToRefresh';
 import './play.css';
 
-/** The first screen of "play the game": against the computer, or with friends online. */
-export function ModeSelect({ onBots, onGroup, onExit }: { onBots: () => void; onGroup: () => void; onExit: () => void }) {
+/** The first screen (the root page): keep score only, play against the computer, or play with friends online. */
+export function ModeSelect({ onScoreboard, onBots, onGroup }: { onScoreboard: () => void; onBots: () => void; onGroup: () => void }) {
+  useAllowPullToRefresh(); // nothing here to lose by a refresh
   return (
     <div className="pg-root">
-      <Topbar subtitle="Choose how to play" onBrand={onExit} />
+      <Topbar subtitle="Choose how to play" />
       <div className="pg-setup">
         <div className="pg-setup-suits" aria-hidden="true">
           <span><SuitIcon suit="S" /></span><span className="r"><SuitIcon suit="H" /></span><span><SuitIcon suit="C" /></span><span className="r"><SuitIcon suit="D" /></span>
@@ -17,6 +19,13 @@ export function ModeSelect({ onBots, onGroup, onExit }: { onBots: () => void; on
           Estimate how many tricks you will win, then play your cards. Match your estimate and get <b>10 bonus points</b>.
         </p>
         <div className="pg-modes">
+          <button className="pg-mode" onClick={onScoreboard}>
+            <span className="pg-mode-icon"><ClipboardList size={26} /></span>
+            <span className="pg-mode-text">
+              <b>Scoreboard only</b>
+              <small>Keep score while you play with real cards.</small>
+            </span>
+          </button>
           <button className="pg-mode" onClick={onBots}>
             <span className="pg-mode-icon"><Bot size={26} /></span>
             <span className="pg-mode-text">
@@ -32,11 +41,8 @@ export function ModeSelect({ onBots, onGroup, onExit }: { onBots: () => void; on
             </span>
           </button>
         </div>
-        <div className="pg-actions">
-          <button className="pg-btn" onClick={onExit}>Back to scorecard</button>
-        </div>
       </div>
-      <PlayFooter note="Pick a mode to start" />
+      <PlayFooter note="Pick how you want to play" />
     </div>
   );
 }

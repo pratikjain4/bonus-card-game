@@ -187,7 +187,7 @@ export function PlayGame({
   if (stage === 'setup' || !hand) {
     return (
       <div className="pg-root">
-        <Topbar subtitle="Play against the computer" onBrand={onExit} />
+        <Topbar subtitle="Play against the computer" onBrand={onBack} />
         <div className="pg-setup">
           <div className="pg-setup-suits" aria-hidden="true">
             <span><SuitIcon suit="S" /></span><span className="r"><SuitIcon suit="H" /></span><span><SuitIcon suit="C" /></span><span className="r"><SuitIcon suit="D" /></span>
@@ -257,8 +257,8 @@ export function PlayGame({
       onWildcard={(suit: Suit) => setHand((h) => (h && h.phase === 'wildcard' && h.turn === me ? chooseWildcard(h, me, suit) : h))}
       onPlay={(card: Card) => setHand((h) => (h && h.phase === 'playing' && h.turn === me ? playCard(h, me, card) : h))}
       onNextRound={nextRound}
-      onHome={onExit}
-      homeConfirm={{ title: 'Leave the game?', message: 'Your current game will be lost and you will go back to the scorecard.', confirm: 'Leave' }}
+      onHome={onBack}
+      homeConfirm={{ title: 'Leave the game?', message: 'Your current game will be lost and you will go back to the home page.', confirm: 'Leave' }}
       onQuit={() => setStage('setup')}
       quitConfirm={{ title: 'Quit this game?', message: 'Your current game will be lost.', confirm: 'Quit' }}
       onNewGame={() => setStage('setup')}

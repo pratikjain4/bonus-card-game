@@ -156,6 +156,10 @@ export class Room extends DurableObject<Env> {
     const prev = this.room;
     this.room = next;
 
+    if (next.closed) {
+      await this.destroy(CLOSE.hostLeft); // the host left: everybody is sent away
+      return;
+    }
     if (isAbandoned(next)) {
       await this.destroy(CLOSE.closed);
       return;
@@ -187,7 +191,7 @@ export class Room extends DurableObject<Env> {
   private async destroy(code: number): Promise<void> {
     for (const ws of this.ctx.getWebSockets()) {
       try {
-        ws.close(code, 'Room closed');
+        ws.close(code, code === CLOSE.hostLeft ? 'The host deleted the room' : 'Room closed');
       } catch {
         /* already closed */
       }
