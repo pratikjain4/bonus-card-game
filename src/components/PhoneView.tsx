@@ -262,15 +262,15 @@ export function PhoneView({
     <div className="ph-root">
       {/* Header */}
       <header className="ph-header">
-        <div className="brand ph-brand">
+        <a className="brand brand-link ph-brand" href="/" title="Bonus Card Game home">
           <div className="brand-badge" aria-hidden="true">
             <span>♠</span>
             <span>♥</span>
             <span>♦</span>
             <span>♣</span>
           </div>
-          <span className="brand-title">Bonus</span>
-        </div>
+          <span className="brand-title">Bonus Scoreboard</span>
+        </a>
         <div className="ph-header-title">
           <span className="ph-eyebrow">
             {isGameFinished

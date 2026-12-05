@@ -1,0 +1,3 @@
+{
+  "rewrites": [{ "source": "/play-vs-bots", "destination": "/index.html" }]
+}

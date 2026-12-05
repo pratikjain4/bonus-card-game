@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Bot, Eye, LogOut, RotateCcw } from 'lucide-react';
 import { Confetti } from '../components/Confetti';
 import { ConfirmModal } from '../components/ConfirmModal';
 import {
@@ -13,8 +14,8 @@ import {
   type RoundData,
 } from '../game/bonusRules';
 import { pickDemoNames } from '../game/demoNames';
-import { playAlert, playChime, playSuccess } from '../game/sound';
-import { cardId, cardName, isRedSuit, sameCard, SUIT_NAME, SUIT_SYMBOL, type Card } from './cards';
+import { playChime, playSuccess } from '../game/sound';
+import { cardId, cardName, isRedSuit, sameCard, type Card } from './cards';
 import {
   blockedBid,
   botBid,
@@ -64,9 +65,10 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [selected, setSelected] = useState<Card | null>(null);
   const [sweeping, setSweeping] = useState<number | null>(null);
-  const [shake, setShake] = useState<string | null>(null);
   const [showScore, setShowScore] = useState(true);
   const [confirmQuit, setConfirmQuit] = useState(false);
+  const [confirmNew, setConfirmNew] = useState(false);
+  const [confirmHome, setConfirmHome] = useState(false);
   const [celebrate, setCelebrate] = useState(false);
   const [overOpen, setOverOpen] = useState(true);
   const [bursts, setBursts] = useState<{ x: number; y: number }[]>([]);
@@ -154,12 +156,12 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
     if (hand.phase === 'bidding') {
       const who = hand.turn;
       if (!seats[who]?.isHuman) {
-        later(700, () => setHand((h) => (h && h.phase === 'bidding' && h.turn === who ? placeBid(h, who, botBid(h, who)) : h)));
+        later(1500, () => setHand((h) => (h && h.phase === 'bidding' && h.turn === who ? placeBid(h, who, botBid(h, who)) : h)));
       }
     } else if (hand.phase === 'playing') {
       if (isTrickComplete(hand)) {
         const winner = trickWinner(hand.trick, hand.trump);
-        later(1200, () => {
+        later(1500, () => {
           setSweeping(winner);
           later(520, () => {
             setSweeping(null);
@@ -169,7 +171,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
         });
       } else if (!seats[hand.turn]?.isHuman) {
         const who = hand.turn;
-        later(780, () =>
+        later(1500, () =>
           setHand((h) =>
             h && h.phase === 'playing' && h.turn === who && !isTrickComplete(h) ? playCard(h, who, botCard(h, who)) : h,
           ),
@@ -213,15 +215,27 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
 
   const clickCard = (card: Card) => {
     if (!humanPlays) return;
-    if (!legal.some((c) => sameCard(c, card))) {
-      playAlert();
-      setShake(cardId(card));
-      window.setTimeout(() => setShake(null), 450);
-      return;
-    }
+    if (!legal.some((c) => sameCard(c, card))) return; // cards you may not play do nothing
     if (selected && sameCard(selected, card)) doPlay(card);
     else setSelected(card);
   };
+
+  // the game is always shown in the light theme; the scorecard app's own theme comes back on exit
+  useEffect(() => {
+    const root = document.documentElement;
+    const before = root.getAttribute('data-theme');
+    root.setAttribute('data-theme', 'light');
+    return () => {
+      if (before) root.setAttribute('data-theme', before);
+    };
+  }, []);
+
+  // a card that is picked but not confirmed within 5 seconds drops back down
+  useEffect(() => {
+    if (!selected) return;
+    const t = window.setTimeout(() => setSelected(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [selected]);
 
   // Enter plays the selected card
   const selRef = useRef({ selected, doPlay });
@@ -234,17 +248,72 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const header = (
+    <header className="topbar">
+      <div className="topbar-inner">
+        <a
+          className="brand brand-link"
+          href="/"
+          title="Back to the scorecard"
+          onClick={(e) => {
+            e.preventDefault();
+            if (stage === 'setup') onExit();
+            else setConfirmHome(true);
+          }}
+        >
+          <div className="brand-badge" aria-hidden="true">
+            <span>♠</span>
+            <span>♥</span>
+            <span>♦</span>
+            <span>♣</span>
+          </div>
+          <div>
+            <h1 className="brand-title">Bonus Card Game</h1>
+            <p className="brand-subtitle">
+              {stage === 'setup' ? 'Play against the computer' : `${n} players • 52-card deck`}
+            </p>
+          </div>
+        </a>
+        <div className="controls-bar">
+          {stage !== 'setup' && (
+            <button type="button" className="btn btn-danger-outline" onClick={() => setConfirmNew(true)}>
+              <RotateCcw size={15} className="new-game-icon" />
+              New Game
+            </button>
+          )}
+          {stage !== 'setup' && (
+            <>
+              <button type="button" className="btn pg-nav-extra" onClick={() => setShowScore((v) => !v)}>
+                <Eye size={15} className={`pg-eye-icon ${showScore ? '' : 'is-dim'}`} />
+                <span className="pg-swap">
+                  <span className={showScore ? 'on' : ''}>Hide</span>
+                  <span className={showScore ? '' : 'on'}>Show</span>
+                </span>
+                {' '}scorecard
+              </button>
+              <button type="button" className="btn pg-nav-extra" onClick={() => setConfirmQuit(true)}>
+                <LogOut size={15} className="pg-quit-icon" />
+                Quit
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+
   // ---------------------------------------------------------------- setup screen
   if (stage === 'setup') {
     return (
       <div className="pg-root">
+        {header}
         <div className="pg-setup">
           <div className="pg-setup-suits" aria-hidden="true">
             <span>♠</span><span className="r">♥</span><span>♣</span><span className="r">♦</span>
           </div>
           <h1>Bonus Card Game</h1>
           <p className="pg-lead">
-            Estimate how many tricks you will win, then play your cards. Match your estimate exactly for <b>10 bonus points</b>.
+            Estimate how many tricks you will win, then play your cards. Match your estimate and get <b>10 bonus points</b>.
           </p>
           <label className="pg-field">
             <span>Your name</span>
@@ -275,9 +344,9 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
           <details className="pg-rules">
             <summary>How to play</summary>
             <ul>
-              <li>Each round everyone is dealt the same number of cards. The trump suit changes every round (♠ ♦ ♣ ♥).</li>
+              <li>Each round everyone is dealt the same number of cards.</li>
               <li>Starting left of the dealer, each player gives an estimate of how many tricks they expect to win. The dealer goes last and may not make the estimates add up to the number of tricks.</li>
-              <li>The player left of the dealer leads. You must follow the led suit if you can; otherwise play anything. Highest trump wins, else the highest card of the led suit (Ace is high).</li>
+              <li>The player left of the dealer leads. You must follow the led suit if you can; otherwise play anything. The highest card of the led suit wins the trick (Ace is high). There is no trump suit.</li>
               <li>Score: win exactly your estimate = <b>10 + tricks</b>; miss = just the tricks you won.</li>
               <li>The last round is blind: one card each, you cannot see your own but you can see everyone else’s.</li>
             </ul>
@@ -312,6 +381,16 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
     } else status = 'Round complete';
   }
 
+  // the next step, shown in the top bar
+  let nextStep: string | null = null;
+  if (stage === 'playing') {
+    if (hand.phase === 'bidding') nextStep = `${seats[hand.turn].name} to estimate`;
+    else if (hand.phase === 'playing')
+      nextStep = trickDone ? `${seats[winnerNow!].name} wins the trick` : `${seats[hand.turn].name} to play`;
+    else nextStep = 'Round complete';
+  } else if (stage === 'summary') nextStep = 'Round complete';
+  else if (stage === 'over') nextStep = 'Game over';
+
   const standings = seats
     .map((s, i) => ({ s, i, total: stats[s.id]?.total ?? 0, hits: stats[s.id]?.hits ?? 0 }))
     .sort((a, b) => b.total - a.total);
@@ -328,6 +407,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
 
   return (
     <div className="pg-root">
+      {header}
       <Confetti active={celebrate} bursts={bursts} />
 
       {/* top bar */}
@@ -339,14 +419,9 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
               Round {hand.roundIndex + 1} <small>of {counts.length}</small>
             </div>
             <div className="pg-bar-sub">
-              {blind ? (
-                'Blind round · no trump'
-              ) : (
-                <>
-                  Trump <b className={isRedSuit(hand.trump!) ? 'is-red' : ''}>{SUIT_SYMBOL[hand.trump!]} {SUIT_NAME[hand.trump!]}</b>
-                </>
-              )}
+              {blind ? 'Blind round' : `${hand.cards} cards each`}
               {' · '}Dealer {seats[hand.dealer].name}
+              {nextStep && ` · ${nextStep}`}
             </div>
           </div>
         </div>
@@ -356,11 +431,19 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
           <span>/ {target}</span>
           {allBid && <em>{bidSum > target ? `${bidSum - target} over` : `${target - bidSum} under`}</em>}
         </div>
-        <div className="pg-bar-actions">
-          <button className="pg-btn small" onClick={() => setShowScore((v) => !v)}>
-            {showScore ? 'Hide' : 'Show'} scorecard
+        <div className="pg-bar-actions pg-bar-extra">
+          <button className="pg-btn small pg-icon-btn" onClick={() => setShowScore((v) => !v)}>
+            <Eye size={14} className={`pg-eye-icon ${showScore ? '' : 'is-dim'}`} />
+            <span className="pg-swap">
+                  <span className={showScore ? 'on' : ''}>Hide</span>
+                  <span className={showScore ? '' : 'on'}>Show</span>
+                </span>
+                {' '}scorecard
           </button>
-          <button className="pg-btn small" onClick={() => setConfirmQuit(true)}>Quit</button>
+          <button className="pg-btn small pg-icon-btn" onClick={() => setConfirmQuit(true)}>
+            <LogOut size={14} className="pg-quit-icon" />
+            Quit
+          </button>
         </div>
       </div>
 
@@ -373,25 +456,22 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
           return (
             <div key={s.id} className={`pg-seat ${active ? 'is-active' : ''} ${s.isHuman ? 'is-me' : ''}`}>
               <div className="pg-seat-card" style={{ ['--c' as string]: s.color }}>
-                <div className="pg-seat-name">
-                  <span className="pg-dot" style={{ background: s.color }} />
-                  <span>{s.isHuman ? `${s.name} (you)` : s.name}</span>
-                  {hand.dealer === i && <em className="pg-d" title="Dealer">D</em>}
+                <div className="pg-seat-head">
+                  <div className="pg-seat-name">
+                    <span className="pg-dot" style={{ background: s.color }} />
+                    <span>{s.isHuman ? (s.name.toLowerCase() === 'you' ? 'You' : `${s.name} ( You )`) : s.name}</span>
+                    {hand.dealer === i && <em className="pg-d" title="Dealer">D</em>}
+                    {!s.isHuman && <Bot size={16} className={`pg-bot-icon ${active ? 'is-thinking' : ''}`} aria-label="computer player" />}
+                  </div>
+                  <div className="pg-seat-total">{stats[s.id]?.total ?? 0} pts</div>
                 </div>
                 <div className="pg-seat-stats">
                   <span key={`b${hand.bids[i]}`} className={`pg-chip ${hand.bids[i] !== null ? 'pop' : ''}`}>
                     Estimate <b>{hand.bids[i] ?? '–'}</b>
                   </span>
                   <span key={`w${hand.tricksWon[i]}`} className={`pg-chip ${hand.tricksWon[i] ? 'pop' : ''} ${hand.bids[i] !== null && hand.tricksWon[i] === hand.bids[i] ? 'ok' : ''}`}>
-                    Actual <b>{hand.tricksWon[i]}</b>
+                    Actual <b>{hand.bids[i] === null ? '–' : hand.tricksWon[i]}</b>
                   </span>
-                </div>
-                <div className="pg-seat-total">{stats[s.id]?.total ?? 0} pts</div>
-                <div className="pg-seat-left" title="Cards left">
-                  {Array.from({ length: Math.min(hand.hands[i].length, 6) }).map((_, k) => (
-                    <i key={k} style={{ ['--k' as string]: k }} />
-                  ))}
-                  {hand.hands[i].length > 6 && <small>+{hand.hands[i].length - 6}</small>}
                 </div>
               </div>
               <div
@@ -416,7 +496,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
         {blind ? (
           myHand.length > 0 && (
             <button
-              className={`pc-btn blind ${humanPlays ? 'playable' : ''} ${selected ? 'is-selected' : ''}`}
+              className={`pc-btn blind ${hand.phase === 'bidding' ? 'is-locked' : ''} ${humanPlays ? 'playable' : ''} ${selected ? 'is-selected' : ''}`}
               style={{ ['--i' as string]: 0 }}
               onClick={() => (humanPlays ? (selected ? doPlay(myHand[0]) : setSelected(myHand[0])) : undefined)}
               aria-label="Your blind card"
@@ -432,8 +512,9 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
             return (
               <button
                 key={cardId(c)}
-                className={`pc-btn ${isLegal ? 'playable' : ''} ${humanPlays && !isLegal ? 'is-illegal' : ''} ${isSel ? 'is-selected' : ''} ${shake === cardId(c) ? 'shake' : ''}`}
+                className={`pc-btn ${isLegal ? 'playable' : ''} ${humanPlays && !isLegal ? 'is-illegal' : ''} ${hand.phase === 'bidding' ? 'is-locked' : ''} ${isSel ? 'is-selected' : ''}`}
                 style={{ ['--i' as string]: i }}
+                disabled={hand.phase === 'bidding' || (humanPlays && !isLegal)}
                 onClick={() => clickCard(c)}
                 aria-label={`${cardName(c)}${isLegal ? ', playable' : ''}`}
               >
@@ -445,13 +526,6 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
       </div>
       <div className={`pg-status ${humanBids || humanPlays ? 'is-you' : ''}`}>{status}</div>
 
-      {humanPlays && selected && (
-        <div className="pg-playrow">
-          <button className="pg-btn primary" onClick={() => doPlay(selected)}>
-            Play {blind ? 'blind card' : cardName(selected)}
-          </button>
-        </div>
-      )}
 
       {/* bidding */}
       {humanBids && (
@@ -482,7 +556,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
       {/* trick log */}
       {hand.tricks.length > 0 && (
         <div className="pg-panel">
-          <h3>Tricks this round</h3>
+          <h3>Current Round</h3>
           <ol className="pg-tricks">
             {hand.tricks.map((t, k) => (
               <li key={k}>
@@ -555,7 +629,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
                   <li key={x.s.id} className={`${tier ?? ''}`} style={{ ['--d' as string]: `${k * 110}ms` }}>
                     <span className="pg-place">{tier ? ['🥇', '🥈', '🥉'][['gold', 'silver', 'bronze'].indexOf(tier)] : ordinal(k)}</span>
                     <span className="pg-dot" style={{ background: x.s.color }} />
-                    <span className="pg-pname">{x.s.isHuman ? `${x.s.name} (you)` : x.s.name}</span>
+                    <span className="pg-pname">{x.s.isHuman ? (x.s.name.toLowerCase() === 'you' ? 'You' : `${x.s.name} ( You )`) : x.s.name}</span>
                     <small>{x.hits} exact</small>
                     <b>{x.total}</b>
                   </li>
@@ -578,6 +652,26 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
           <button className="pg-btn" onClick={startGame}>Play again</button>
         </div>
       )}
+
+      <ConfirmModal
+        open={confirmHome}
+        title="Leave the game?"
+        message="Your current game will be lost and you will go back to the scorecard."
+        confirmLabel="Leave"
+        cancelLabel="Keep playing"
+        onConfirm={() => { setConfirmHome(false); onExit(); }}
+        onCancel={() => setConfirmHome(false)}
+      />
+
+      <ConfirmModal
+        open={confirmNew}
+        title="Start a new game?"
+        message="Your current game will be lost and a new one will be dealt."
+        confirmLabel="New game"
+        cancelLabel="Keep playing"
+        onConfirm={() => { setConfirmNew(false); startGame(); }}
+        onCancel={() => setConfirmNew(false)}
+      />
 
       <ConfirmModal
         open={confirmQuit}

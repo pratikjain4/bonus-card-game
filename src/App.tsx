@@ -797,7 +797,7 @@ export default function App() {
       {!isPhone && (
       <header className="topbar">
         <div className="topbar-inner">
-          <div className="brand">
+          <a className="brand brand-link" href="/" title="Bonus Card Game home">
             <div className="brand-badge" aria-hidden="true">
               <span>♠</span>
               <span>♥</span>
@@ -805,13 +805,13 @@ export default function App() {
               <span>♣</span>
             </div>
             <div>
-              <h1 className="brand-title">Bonus</h1>
+              <h1 className="brand-title">Bonus Scoreboard</h1>
               <p className="brand-subtitle">
                 {players.length} Players • 52-Card Deck • Starts at{' '}
                 {startingCards} cards
               </p>
             </div>
-          </div>
+          </a>
 
           <div className="controls-bar">
             <div className="player-count-group" role="group" aria-label="Number of players">

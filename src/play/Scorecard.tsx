@@ -5,8 +5,6 @@ import {
   type Player,
   type RoundData,
 } from '../game/bonusRules';
-import { SUIT_SYMBOL, isRedSuit } from './cards';
-import { trumpForRound } from './engine';
 
 interface ScorecardProps {
   players: Player[];
@@ -32,12 +30,12 @@ export function Scorecard({ players, rounds, dealerOf, currentRound }: Scorecard
             ))}
           </tr>
           <tr className="pg-sc-sub">
-            <th />
+            <th className="pg-sc-round" />
             {players.map((p) => (
               <th key={p.id}>
                 <div className="pg-sc-subgrid">
-                  <span>Est</span>
-                  <span>Act</span>
+                  <span>Estimate</span>
+                  <span>Actual</span>
                   <span>BONUS</span>
                 </div>
               </th>
@@ -46,16 +44,13 @@ export function Scorecard({ players, rounds, dealerOf, currentRound }: Scorecard
         </thead>
         <tbody>
           {rounds.map((r, i) => {
-            const trump = trumpForRound(i, r.cards);
             const done = Boolean(r.completed);
             return (
               <tr key={i} className={i === currentRound ? 'is-current' : done ? 'is-done' : ''}>
                 <td className="pg-sc-round">
                   <span className="pg-badge">{r.cards}</span>
-                  {trump ? (
-                    <span className={`pg-sc-trump ${isRedSuit(trump) ? 'is-red' : ''}`}>{SUIT_SYMBOL[trump]}</span>
-                  ) : (
-                    <span className="pg-sc-blind" title="Blind round: one face-down card each, no trump">blind</span>
+                  {r.cards === 0 && (
+                    <span className="pg-sc-blind" title="Blind round: one face-down card each">blind</span>
                   )}
                 </td>
                 {players.map((p, pi) => {

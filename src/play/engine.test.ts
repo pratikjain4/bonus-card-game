@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   blockedBid, botBid, botCard, dealHand, isTrickComplete, legalBids, legalCards, placeBid, playCard,
-  resolveTrick, roundCardCounts, trickWinner, tricksInRound, trumpForRound, type HandState,
+  resolveTrick, roundCardCounts, trickWinner, tricksInRound, type HandState,
 } from './engine';
 import { createDeck, sameCard } from './cards';
 
@@ -36,9 +36,8 @@ describe('deal', () => {
       }
     }
   });
-  it('rotates trump and has none in the blind round', () => {
-    expect([0, 1, 2, 3, 4].map((r) => trumpForRound(r, 5))).toEqual(['S', 'D', 'C', 'H', 'S']);
-    expect(trumpForRound(13, 0)).toBeNull();
+  it('has no trump suit in any round', () => {
+    for (const cards of roundCardCounts(4)) expect(dealHand(4, 3, cards, 0, seeded(cards)).trump).toBeNull();
   });
 });
 

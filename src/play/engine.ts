@@ -34,12 +34,6 @@ export interface HandState {
   tricks: CompletedTrick[];
 }
 
-/** Trump rotates every round: ♠ ♦ ♣ ♥ …; the blind round (0 cards) has no trump. */
-const TRUMP_ORDER: Suit[] = ['S', 'D', 'C', 'H'];
-export function trumpForRound(roundIndex: number, cards: number): Suit | null {
-  return cards === 0 ? null : TRUMP_ORDER[roundIndex % TRUMP_ORDER.length];
-}
-
 export function roundCardCounts(playerCount: number): number[] {
   return buildRoundCardCounts(getStartingCards(playerCount), true);
 }
@@ -63,7 +57,7 @@ export function dealHand(
   return {
     roundIndex,
     cards,
-    trump: trumpForRound(roundIndex, cards),
+    trump: null, // no trump suit: the highest card of the led suit wins
     dealer,
     hands,
     bids: Array(playerCount).fill(null),
@@ -181,7 +175,7 @@ function winChance(card: Card, trump: Suit | null): number {
 // average win chance of a card in the deck: the bot scales so the table's bids average out to the tricks available
 const MEAN_CHANCE = (() => {
   const deck = createDeck();
-  return deck.reduce((s, c) => s + winChance(c, 'S'), 0) / deck.length;
+  return deck.reduce((s, c) => s + winChance(c, null), 0) / deck.length;
 })();
 
 function nearestLegal(state: HandState, player: number, want: number): number {
