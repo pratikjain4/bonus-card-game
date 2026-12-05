@@ -512,3 +512,9 @@ html.pg-refresh-ok.pg-refresh-ok body {
 }
 .pg-notice p { margin: 0; font-weight: 700; line-height: 1.4; }
 .pg-notice-icon { color: var(--accent-primary); }
+
+/* the setup screen's main button and Back: full width, stacked (same look as the Group Play screen) */
+.pg-actions-full { display: flex; flex-direction: column; gap: 0; }
+.pg-actions-full .pg-btn { width: 100%; min-height: 48px; }
+.pg-actions-full .pg-btn.primary { margin-top: 14px; }
+.pg-actions-full .pg-btn:not(.primary) { margin-top: 12px; }

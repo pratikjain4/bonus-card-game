@@ -229,7 +229,7 @@ export function PlayGame({
           <p className="pg-hint">
             {roundCardCounts(setup.count)[0]} cards in the first round, down to 1, then a blind round with one face-down card.
           </p>
-          <div className="pg-actions">
+          <div className="pg-actions pg-actions-full">
             <button className="pg-btn primary" onClick={startGame}>Play vs Bots</button>
             <button className="pg-btn" onClick={onBack}>Back</button>
           </div>
