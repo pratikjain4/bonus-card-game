@@ -18,4 +18,4 @@ new_sqlite_classes = ["Room"]
 # Once the game is live on Vercel, replace it with your own address, e.g.
 #   ALLOWED_ORIGINS = "https://your-game.vercel.app,http://localhost:4800"
 # Entries may use a wildcard subdomain, e.g. "https://*.vercel.app".
-ALLOWED_ORIGINS = "https://bonus-card-game-server.pj4.workers.dev"
+ALLOWED_ORIGINS = "https://bonus-card-game.vercel.app,http://localhost:4800"
