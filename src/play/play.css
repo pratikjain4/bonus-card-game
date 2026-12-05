@@ -171,9 +171,12 @@
 .pg-status.is-you { color: var(--accent-primary); animation: pgBlink 1.4s ease-in-out infinite; }
 @keyframes pgBlink { 50% { opacity: .55; } }
 .pg-bidbox { text-align: center; margin: 18px 0 2px; animation: pgFade .3s ease; }
-.pg-bid-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.pg-bid-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 8px; --b0: 40px; --bd: 34px; }
+@media (max-width: 640px) { .pg-bid-row { gap: 5px; --b0: 31px; --bd: 17px; } }
+/* the bigger the estimate, the bigger the button: a visible hint of the risk */
 .pg-bid-btn {
-  width: 46px; height: 46px; border-radius: 12px; font: inherit; font-size: 1.15rem; font-weight: 800; cursor: pointer;
+  width: calc(var(--b0) + var(--k) * var(--bd)); height: calc(var(--b0) + var(--k) * var(--bd)); border-radius: 12px; font: inherit;
+  font-size: calc(1rem + var(--k) * .55rem); font-weight: 800; cursor: pointer; padding: 0;
   border: 2px solid var(--accent-primary); background: var(--bg-surface); color: var(--accent-primary);
   transition: transform .12s ease, background-color .12s ease, color .12s ease;
 }
@@ -325,4 +328,37 @@ a.brand-link { color: inherit; text-decoration: none; cursor: pointer; }
   .pg-seat-head { min-height: calc(2.3em + 28px); align-content: flex-start; }
   .pg-seat-card { flex: 1 1 auto; }
   .pg-seat-stats .pg-chip { flex: 1 1 100%; }
+}
+
+/* 5+ players on wide screens: same stacked player box as on phones, so names are never cut to "Ka..." */
+.pg-table.is-crowded .pg-seat-head { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px 6px; padding: 0; min-height: calc(2.3em + 28px); align-content: flex-start; }
+.pg-table.is-crowded .pg-seat-name { display: contents; font-size: .92rem; }
+.pg-table.is-crowded .pg-seat-name > span:not(.pg-dot) {
+  flex: 0 0 100%; text-align: center; min-height: 2.3em; line-height: 1.15; display: -webkit-box; -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; white-space: normal; overflow-wrap: anywhere; align-content: center;
+}
+.pg-table.is-crowded .pg-seat-name > span:not(.pg-dot) { order: -1; }
+.pg-table.is-crowded .pg-seat-name .pg-dot { margin: 0; }
+.pg-table.is-crowded .pg-seat-card { flex: 1 1 auto; }
+.pg-table.is-crowded .pg-seat-stats .pg-chip { flex: 1 1 100%; }
+
+/* 6-7 players on a phone: very narrow columns, so everything in the player box gets smaller */
+@media (max-width: 640px) {
+  .pg-table.is-packed .pg-seat-card { padding: 8px 2px 8px; border-width: 1.5px; }
+  .pg-table.is-packed .pg-seat-name > span:not(.pg-dot) { font-size: .58rem; overflow-wrap: break-word; word-break: normal; }
+  .pg-table.is-packed .pg-seat-total { font-size: .62rem; }
+  .pg-table.is-packed .pg-seat-head { gap: 2px 3px; }
+  .pg-table.is-packed .pg-d { font-size: .55rem; padding: 1px 3px; }
+  .pg-table.is-packed .pg-bot-icon { width: 13px; height: 13px; }
+  .pg-table.is-packed .pg-seat-stats { gap: 4px; }
+  .pg-table.is-packed .pg-chip { display: flex; flex-direction: column; align-items: center; font-size: .58rem; line-height: 1.15; padding: 4px 1px; }
+  .pg-table.is-packed .pg-chip b { font-size: .85rem; }
+}
+/* 5 players on a phone */
+@media (max-width: 640px) {
+  .pg-table.is-crowded:not(.is-packed) .pg-seat-card { padding: 9px 3px 9px; }
+  .pg-table.is-crowded:not(.is-packed) .pg-seat-name > span:not(.pg-dot) { font-size: .7rem; overflow-wrap: break-word; }
+  .pg-table.is-crowded:not(.is-packed) .pg-seat-total { font-size: .7rem; }
+  .pg-table.is-crowded:not(.is-packed) .pg-chip { display: flex; flex-direction: column; align-items: center; font-size: .66rem; line-height: 1.15; padding: 4px 2px; }
+  .pg-table.is-crowded:not(.is-packed) .pg-chip b { font-size: .95rem; }
 }

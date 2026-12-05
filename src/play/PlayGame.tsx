@@ -490,7 +490,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
             {roundCardCounts(setup.count)[0]} cards in the first round, down to 1, then a blind round with one face-down card.
           </p>
           <div className="pg-actions">
-            <button className="pg-btn primary" onClick={startGame}>Play Game vs Bots</button>
+            <button className="pg-btn primary" onClick={startGame}>Play vs Bots</button>
             <button className="pg-btn" onClick={onExit}>Back to scorecard</button>
           </div>
           <details className="pg-rules">
@@ -597,7 +597,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
       </div>
 
       {/* table */}
-      <div className="pg-table" style={{ ['--n' as string]: n }}>
+      <div className={`pg-table ${n > 4 ? 'is-crowded' : ''} ${n > 5 ? 'is-packed' : ''}`} style={{ ['--n' as string]: n }}>
         {seats.map((s, i) => {
           const active = stage === 'playing' && !trickDone && hand.phase !== 'done' && hand.turn === i;
           const slot = slotFor(i);
@@ -653,6 +653,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
                 <button
                   key={b}
                   className="pg-bid-btn"
+                  style={{ ['--k' as string]: target > 0 ? b / target : 0 }}
                   disabled={!ok}
                   title={!ok ? `As dealer you can't estimate ${b}: the estimates would add up to ${target}` : `Estimate ${b}`}
                   onClick={() => doBid(b)}
