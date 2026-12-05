@@ -587,11 +587,7 @@ export function PlayGame({ onExit }: { onExit: () => void }) {
         <div className="pg-bar-actions pg-bar-extra">
           <button className="pg-btn small pg-icon-btn" onClick={() => setShowScore((v) => !v)}>
             <Eye size={14} className={`pg-eye-icon ${showScore ? '' : 'is-dim'}`} />
-            <span className="pg-swap">
-                  <span className={showScore ? 'on' : ''}>Hide</span>
-                  <span className={showScore ? '' : 'on'}>Show</span>
-                </span>
-                {' '}scorecard
+            Scorecard
           </button>
           <button className="pg-btn small pg-icon-btn" onClick={() => setConfirmQuit(true)}>
             <LogOut size={14} className="pg-quit-icon" />
