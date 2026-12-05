@@ -1,7 +1,7 @@
-// Name pool for the Demo button (testing only): 50 Indian + 50 Western names.
+// Name pool for the Demo button (testing only): Indian + Western first names, each at most 8 characters long (the player-name limit).
 const INDIAN_NAMES = [
   'Aarav', 'Vivaan', 'Aditya', 'Arjun', 'Rohan',
-  'Karan', 'Rahul', 'Siddharth', 'Vikram', 'Ishaan',
+  'Karan', 'Rahul', 'Vikram', 'Ishaan',
   'Ananya', 'Priya', 'Diya', 'Kavya', 'Meera',
   'Neha', 'Riya', 'Sneha', 'Pooja', 'Aisha',
   'Rajesh', 'Sunita', 'Amit', 'Deepa', 'Manish',
@@ -15,13 +15,13 @@ const INDIAN_NAMES = [
 const WESTERN_NAMES = [
   'James', 'Oliver', 'William', 'Henry', 'Jack',
   'Daniel', 'Ethan', 'Lucas', 'Noah', 'Ryan',
-  'Emma', 'Sophia', 'Olivia', 'Charlotte', 'Amelia',
+  'Emma', 'Sophia', 'Olivia', 'Amelia',
   'Grace', 'Emily', 'Chloe', 'Hannah', 'Lily',
   'Michael', 'Sarah', 'David', 'Laura', 'Thomas',
-  'George', 'Samuel', 'Benjamin', 'Alexander', 'Matthew',
+  'George', 'Samuel', 'Benjamin', 'Matthew',
   'Isabella', 'Mia', 'Ella', 'Victoria', 'Natalie',
   'Andrew', 'Joshua', 'Nathan', 'Edward', 'Patrick',
-  'Rachel', 'Megan', 'Jessica', 'Katherine', 'Abigail',
+  'Rachel', 'Megan', 'Jessica', 'Abigail',
   'Liam', 'Mason', 'Harper', 'Zoe', 'Scarlett',
 ];
 

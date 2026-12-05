@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { MAX_NAME_LENGTH } from '../group/protocol';
 
 interface PlayerNameInputProps {
   className: string;
@@ -35,7 +36,7 @@ export function PlayerNameInput({
       type="text"
       className={className}
       value={value}
-      maxLength={18}
+      maxLength={MAX_NAME_LENGTH}
       placeholder={placeholder}
       aria-label={ariaLabel}
       title={title}

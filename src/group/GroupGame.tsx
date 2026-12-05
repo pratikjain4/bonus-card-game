@@ -39,7 +39,7 @@ const GONE_HOLD_MS = 1000; // then it stays this long at 0 before going back
 
 export function GroupHome({ onRoom, onBack }: { onRoom: (code: string) => void; onBack: () => void }) {
   useAllowPullToRefresh();
-  const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
+  const [name, setName] = useState(() => (localStorage.getItem(NAME_KEY) ?? '').slice(0, MAX_NAME_LENGTH));
   const [code, setCode] = useState('');
   const [mode, setMode] = useState<'join' | 'create'>('join');
   const [busy, setBusy] = useState(false);
@@ -95,7 +95,8 @@ export function GroupHome({ onRoom, onBack }: { onRoom: (code: string) => void; 
                 maxLength={MAX_NAME_LENGTH}
                 placeholder="e.g. Asha"
                 onFocus={(e) => { const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => setName(e.target.value.replace(/^\s+/, ''))} // no leading spaces
+                onBlur={() => setName((n) => n.trim())} // and none left at the end
               />
             </label>
             {mode === 'join' ? (
@@ -293,7 +294,7 @@ function Message({ title, text, onBack, onHome }: { title: string; text: string;
 
 /** Shown to someone who opened an invite link: they pick a name, then join. */
 function NameGate({ code, onName, onBack, onHome }: { code: string; onName: (name: string) => void; onBack: () => void; onHome: () => void }) {
-  const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? '');
+  const [name, setName] = useState(() => (localStorage.getItem(NAME_KEY) ?? '').slice(0, MAX_NAME_LENGTH));
   return (
     <div className="pg-root">
       <Topbar subtitle="Group Play" onBrand={onHome} />
@@ -311,7 +312,8 @@ function NameGate({ code, onName, onBack, onHome }: { code: string; onName: (nam
             maxLength={MAX_NAME_LENGTH}
             placeholder="Your name"
             onFocus={(e) => { const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => setName(e.target.value.replace(/^\s+/, ''))}
+            onBlur={() => setName((n) => n.trim())}
             onKeyDown={(e) => e.key === 'Enter' && name.trim() && onName(name.trim())}
           />
         </label>

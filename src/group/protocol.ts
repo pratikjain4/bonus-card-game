@@ -6,7 +6,8 @@ import type { BotLevel } from '../play/engine';
 
 export const MIN_ROOM_PLAYERS = 4;
 export const MAX_ROOM_PLAYERS = 7;
-export const MAX_NAME_LENGTH = 14;
+/** The longest player name, for people and bots alike (everywhere: scoreboard, Play vs Bots, Group Play). */
+export const MAX_NAME_LENGTH = 8;
 
 /** Room codes: 5 lowercase letters, no digits (26^5 ≈ 11.9 million combinations). */
 export const CODE_ALPHABET = 'abcdefghijklmnopqrstuvwxyz';

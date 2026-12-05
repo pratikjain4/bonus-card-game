@@ -635,6 +635,7 @@ export default function App({ onExit, active = true }: { onExit?: () => void; /*
   // The steppers still handle Tab between fields themselves; this takes over where
   // the browser would otherwise leave the cycle (the button, the ends, or from outside).
   useEffect(() => {
+    if (!active) return; // another screen is on top: Tab belongs to that screen
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Tab' || e.defaultPrevented) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
@@ -708,7 +709,7 @@ export default function App({ onExit, active = true }: { onExit?: () => void; /*
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [rounds, players, activeRoundIndex, inProgressRoundIndex, isGameFinished, namesLocked]);
+  }, [active, rounds, players, activeRoundIndex, inProgressRoundIndex, isGameFinished, namesLocked]);
 
   const handleUnlockBids = (roundIndex: number) => {
     const summary = roundSummaries[roundIndex];
@@ -803,7 +804,8 @@ export default function App({ onExit, active = true }: { onExit?: () => void; /*
   };
 
   return (
-    <div className={`app-shell ${celebrating ? 'is-celebrating' : ''}`}>
+    // inert: while another screen is on top, the scoreboard underneath must not take keyboard focus (Tab) or be read out
+    <div className={`app-shell ${celebrating ? 'is-celebrating' : ''}`} inert={!active}>
       <Confetti active={celebrating} bursts={bursts} />
       {!isPhone && (
       <header className="topbar">

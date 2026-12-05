@@ -28,6 +28,7 @@ import { GameView } from './GameView';
 import { HowToPlay } from './HowToPlay';
 import { SPEED } from './speed';
 import { useAllowPullToRefresh } from './usePullToRefresh';
+import { MAX_NAME_LENGTH } from '../group/protocol';
 import { PlayFooter, Topbar } from './Topbar';
 import type { HistoryEntry, Seat } from './types';
 import './play.css';
@@ -50,7 +51,7 @@ export function PlayGame({
   onBack: () => void;
 }) {
   const [setup, setSetup] = useState(() => ({
-    name: localStorage.getItem('bonus-play-name') ?? '',
+    name: (localStorage.getItem('bonus-play-name') ?? '').slice(0, MAX_NAME_LENGTH),
     count: 4,
     level: 'basic' as BotLevel,
   }));
@@ -197,10 +198,11 @@ export function PlayGame({
             <span>Your name</span>
             <input
               value={setup.name}
-              maxLength={14}
+              maxLength={MAX_NAME_LENGTH}
               placeholder="You"
               onFocus={(e) => { const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
-              onChange={(e) => setSetup({ ...setup, name: e.target.value })}
+              onChange={(e) => setSetup({ ...setup, name: e.target.value.replace(/^\s+/, '') })} // no leading spaces
+              onBlur={() => setSetup((s) => ({ ...s, name: s.name.trim() }))} // and none left at the end
             />
           </label>
           <div className="pg-field">

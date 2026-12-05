@@ -37,6 +37,7 @@ import {
 import { useWakeLock } from '../game/useWakeLock';
 import { VERSION_LABEL } from '../version';
 import { ColorPicker } from './ColorPicker';
+import { MAX_NAME_LENGTH } from '../group/protocol';
 import '../phone.css';
 
 interface RankedPlayer extends PlayerStats {
@@ -428,7 +429,7 @@ export function PhoneView({
                         className="ph-name-input"
                         value={player.name}
                         aria-label={`Name of player ${playerIndex + 1}`}
-                        maxLength={14}
+                        maxLength={MAX_NAME_LENGTH}
                         onFocus={(e) => {
                           // remember the name so it can come back if the box is left empty
                           nameBeforeEdit.current[player.id] = player.name;
