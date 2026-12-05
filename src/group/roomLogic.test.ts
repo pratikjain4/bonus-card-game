@@ -29,7 +29,7 @@ const NOBODY = new Set<string>();
 const ctxAt = (now: number, rng = seeded(1), online: ReadonlySet<string> = NOBODY) => ({ now, rng, online });
 
 function lobbyWith(people: string[], bots = 0, rng = seeded(7)): RoomState {
-  let room = createRoom('abcd2345', 0);
+  let room = createRoom('abcde', 0);
   people.forEach((name, i) => {
     const r = addPerson(room, name, `token-${i}`, 0);
     if (!r.ok) throw new Error(r.error);
@@ -81,20 +81,22 @@ function playToTheEnd(start: RoomState, rng = seeded(3)): RoomState {
 }
 
 describe('room codes', () => {
-  it('uses an alphabet without look-alike characters and accepts only 8 characters', () => {
-    expect(CODE_ALPHABET).not.toMatch(/[01oil]/);
+  it('uses letters only and accepts only 5 characters', () => {
+    expect(CODE_ALPHABET).toMatch(/^[a-z]+$/); // letters only, no digits
     expect(CODE_ALPHABET).toBe(CODE_ALPHABET.toLowerCase());
-    expect(isRoomCode('abcd2345')).toBe(true);
-    expect(isRoomCode('abcd234')).toBe(false);
-    expect(isRoomCode('abcd234o')).toBe(false);
-    expect(normalizeRoomCode(' abcd-2345 ')).toBe('abcd2345');
-    expect(normalizeRoomCode('ABCD2345')).toBe('abcd2345'); // links made in capitals still work
+    expect(isRoomCode('abcde')).toBe(true);
+    expect(isRoomCode('abcde3')).toBe(false);
+    expect(isRoomCode('abcd')).toBe(false);
+    expect(isRoomCode('abcd2')).toBe(false); // digits are not allowed
+    expect(isRoomCode('abcd-')).toBe(false);
+    expect(normalizeRoomCode(' ab-cde ')).toBe('abcde');
+    expect(normalizeRoomCode('ABCDE')).toBe('abcde'); // links made in capitals still work
   });
 });
 
 describe('lobby', () => {
   it('makes the first person the host and keeps names tidy and unique', () => {
-    let room = createRoom('abcd2345', 0);
+    let room = createRoom('abcde', 0);
     for (const n of ['  Asha  ', 'asha', '<b>Bo</b>', '']) {
       const r = addPerson(room, n, `t${n}`, 0);
       if (r.ok) room = r.room;

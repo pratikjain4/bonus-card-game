@@ -50,7 +50,7 @@ To check the server on its own, run `npm --prefix server run smoke` while it is 
    `VITE_GROUP_SERVER_URL` = that address (no trailing slash). Redeploy the site so it picks the value up.
 4. Recommended: in `server/wrangler.toml` change `ALLOWED_ORIGINS` from `"*"` to your own site, e.g. `"https://your-game.vercel.app,http://localhost:4800"`, then run `npm run deploy:server` again. This stops other websites from using your server.
 
-Friends then open `https://your-game.vercel.app/room/abcd2345` (the link the lobby shows) and type a name.
+Friends then open `https://your-game.vercel.app/room/abcde` (the link the lobby shows) and type a name.
 
 ### How it behaves
 

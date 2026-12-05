@@ -84,7 +84,9 @@
   padding: 10px 6px 12px; text-align: center; transition: box-shadow .25s ease, border-color .25s ease, transform .25s ease, background-color .25s;
   backdrop-filter: blur(2px);
 }
-.pg-seat.is-active .pg-seat-card { border-color: #f59e0b; background: rgba(255, 255, 255, .85); box-shadow: 0 0 0 3px rgba(245, 158, 11, .3), 0 0 20px rgba(245, 158, 11, .45); animation: pgTurn 1.1s ease-in-out infinite; }
+/* whoever is to act bounces; the yellow glow is only for your own turn */
+.pg-seat.is-active .pg-seat-card { animation: pgTurn 1.1s ease-in-out infinite; }
+.pg-seat.is-active.is-me .pg-seat-card { border-color: #f59e0b; background: rgba(255, 255, 255, .85); box-shadow: 0 0 0 3px rgba(245, 158, 11, .3), 0 0 20px rgba(245, 158, 11, .45); }
 @keyframes pgTurn { 50% { transform: translateY(-3px); } }
 .pg-seat-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
 .pg-seat-name { display: flex; align-items: center; justify-content: flex-start; gap: 6px; flex: 1 1 auto; font-weight: 800; font-size: 1rem; min-width: 0; }
@@ -138,7 +140,7 @@
 .pc-btn::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 30px; } /* keeps the hover steady while the card lifts */
 .pc-btn .pc { transition: box-shadow .3s ease; }
 .pc-btn:not(.blind):not(.is-illegal):hover .pc { box-shadow: 0 14px 22px rgba(0, 0, 0, .35); }
-.pc-btn.playable { cursor: pointer; z-index: 2; } /* playable cards sit above the greyed-out ones they overlap */
+.pc-btn.playable { cursor: pointer; z-index: 2; touch-action: none; user-select: none; -webkit-user-select: none; } /* touch-action: so a swipe up throws the card instead of scrolling the page */ /* playable cards sit above the greyed-out ones they overlap */
 .pc-btn.is-illegal { z-index: 0; }
 .pc-btn.playable .pc { box-shadow: 0 0 0 2px #22c55e, 0 3px 10px rgba(0, 0, 0, .3); }
 .pc-btn:not(.blind):not(.is-illegal):not(.is-locked):hover { transform: translateY(-10px) scale(1.02); z-index: 5; }

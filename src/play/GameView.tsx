@@ -213,15 +213,63 @@ export function GameView(p: GameViewProps) {
     );
   };
 
-  const doPlay = (card: Card) => {
+  const doPlay = (card: Card, from?: Element | null) => {
     if (!humanPlays) return;
-    const src = document.querySelector('.pg-hand .pc-btn.is-selected .pc');
+    const src = from ?? document.querySelector('.pg-hand .pc-btn.is-selected .pc');
     launchRef.current = src ? src.getBoundingClientRect() : null;
     setSelected(null);
     p.onPlay(card);
   };
 
+  // Throwing a card: press on it and flick it upwards (mouse or finger) to play it in one move.
+  const flickRef = useRef<{ x: number; y: number; t: number; moved: boolean } | null>(null);
+  const noClickUntil = useRef(0);
+  const flickHandlers = (card: Card) => ({
+    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
+      if (!humanPlays || e.button !== 0) return;
+      flickRef.current = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLButtonElement>) => {
+      const f = flickRef.current;
+      if (!f) return;
+      const dx = e.clientX - f.x;
+      const dy = e.clientY - f.y;
+      if (!f.moved && Math.hypot(dx, dy) < 8) return;
+      f.moved = true;
+      const el = e.currentTarget;
+      el.style.transition = 'none';
+      el.style.zIndex = '20';
+      el.style.transform = `translate(${dx * 0.5}px, ${Math.min(dy, 0)}px) rotate(${dx * 0.06}deg) scale(1.06)`;
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => {
+      const f = flickRef.current;
+      flickRef.current = null;
+      if (!f) return;
+      const el = e.currentTarget;
+      if (!f.moved) return; // a plain tap: the normal click handles it
+      noClickUntil.current = performance.now() + 400; // the click that follows a drag is not a tap
+      const dy = e.clientY - f.y;
+      const speed = -dy / Math.max(1, performance.now() - f.t); // px per ms, upwards
+      const thrown = dy <= -70 || (dy <= -30 && speed > 0.5);
+      if (thrown && legal.some((c) => sameCard(c, card))) {
+        doPlay(card, el.querySelector('.pc'));
+      } else {
+        el.style.transition = '';
+        el.style.transform = '';
+        el.style.zIndex = '';
+      }
+    },
+    onPointerCancel: (e: React.PointerEvent<HTMLButtonElement>) => {
+      flickRef.current = null;
+      e.currentTarget.style.transition = '';
+      e.currentTarget.style.transform = '';
+      e.currentTarget.style.zIndex = '';
+    },
+  });
+
   const clickCard = (card: Card) => {
+    if (performance.now() < noClickUntil.current) return;
     if (!humanPlays) return;
     if (!legal.some((c) => sameCard(c, card))) return; // cards you may not play do nothing
     if (selected && sameCard(selected, card)) doPlay(card);
@@ -393,7 +441,7 @@ export function GameView(p: GameViewProps) {
     } else if (hand.phase === 'playing') {
       if (trickDone) status = `${seats[winnerNow!].name} wins the trick`;
       else if (humanPlays)
-        status = selected ? `Tap ${cardName(selected)} again (or press Enter) to play it` : blind ? 'Your turn — play your blind card' : 'Your turn — pick a card';
+        status = selected ? `Tap ${cardName(selected)} again, press Enter, or swipe it up to play it` : blind ? 'Your turn — tap or swipe up your blind card' : 'Your turn — tap a card, or swipe one up to throw it';
       else if (hand.turn === me) status = 'Your turn';
       else status = `${nameOf(hand.turn)} is playing…`;
     } else status = 'Round complete';
@@ -575,7 +623,8 @@ export function GameView(p: GameViewProps) {
             <button
               className={`pc-btn blind ${hand.phase !== 'playing' ? 'is-locked' : ''} ${humanPlays ? 'playable' : ''} ${selected ? 'is-selected' : ''}`}
               style={{ ['--i' as string]: 0 }}
-              onClick={() => (humanPlays ? (selected ? doPlay(myHand[0]) : setSelected(myHand[0])) : undefined)}
+              onClick={() => (humanPlays && performance.now() >= noClickUntil.current ? (selected ? doPlay(myHand[0]) : setSelected(myHand[0])) : undefined)}
+              {...flickHandlers(myHand[0])}
               aria-label="Your blind card"
             >
               <PlayingCard faceDown />
@@ -594,6 +643,7 @@ export function GameView(p: GameViewProps) {
                 style={{ ['--i' as string]: i }}
                 disabled={hand.phase !== 'playing' || (humanPlays && !isLegal)}
                 onClick={() => clickCard(c)}
+                {...flickHandlers(c)}
                 aria-label={`${cardName(c)}${isLegal ? ', playable' : ''}`}
               >
                 <PlayingCard card={c} />

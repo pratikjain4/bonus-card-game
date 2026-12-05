@@ -15,6 +15,7 @@ import { createRoomOnServer, inviteLink, SERVER_URL } from './config';
 import { hydrateHand } from './hydrate';
 import {
   CLOSE,
+  CODE_LENGTH,
   GROUP_BOT_LEVELS,
   MAX_NAME_LENGTH,
   MAX_ROOM_PLAYERS,
@@ -31,9 +32,8 @@ const readyKey = (code: string) => `bonus-room-ready-${code}`;
 const BOT_LABEL = { basic: 'Basic', intermediate: 'Intermediate', expert: 'Expert' } as const;
 /** Set when a room could not be found, so the Group Play screen can say so after sending the person back. */
 const GONE_KEY = 'bonus-group-notice';
-const GONE_COUNTDOWN_S = 8; // seconds shown counting down
+const GONE_COUNTDOWN_S = 5; // seconds shown counting down
 const GONE_HOLD_MS = 1000; // then it stays this long at 0 before going back
-const spaced = (code: string) => `${code.slice(0, 4)} ${code.slice(4)}`;
 
 // ---------------------------------------------------------------- create / join
 
@@ -69,7 +69,7 @@ export function GroupHome({ onRoom, onBack }: { onRoom: (code: string) => void; 
   const join = () => {
     const c = normalizeRoomCode(code);
     if (!isRoomCode(c)) {
-      setError('Room codes have 8 letters and numbers, like k7x2p9qa.');
+      setError('Room codes are 5 letters, like abcde.');
       return;
     }
     enter(c);
@@ -105,12 +105,12 @@ export function GroupHome({ onRoom, onBack }: { onRoom: (code: string) => void; 
                   <input
                     className="gp-code-input"
                     value={code}
-                    maxLength={12}
-                    placeholder="8 letters, like k7x2p9qa"
+                    maxLength={CODE_LENGTH}
+                    placeholder="Enter 5-letter room code, like abcde"
                     autoCapitalize="none"
                     autoCorrect="off"
                     spellCheck={false}
-                    onChange={(e) => { setCode(e.target.value.toLowerCase()); setError(''); }}
+                    onChange={(e) => { setCode(e.target.value.toLowerCase().replace(/[^a-z]/g, '').slice(0, CODE_LENGTH)); setError(''); }}
                     onKeyDown={(e) => e.key === 'Enter' && name.trim() && code.trim() && join()}
                   />
                 </label>
@@ -187,7 +187,7 @@ export function GroupRoom({
   };
 
   if (!SERVER_URL) return <Message title="Group Play is not set up" text="This site has no game server configured yet." onBack={onBack} onHome={onHome} />;
-  if (!isRoomCode(code)) return <Message title="That link does not look right" text="Room codes have 8 letters and numbers." onBack={onBack} onHome={onHome} />;
+  if (!isRoomCode(code)) return <Message title="That link does not look right" text="Room codes are 5 letters, like abcde." onBack={onBack} onHome={onHome} />;
 
   if (name === null) return <NameGate code={code} onName={(n) => { localStorage.setItem(NAME_KEY, n); setName(n); }} onBack={onBack} onHome={onHome} />;
 
@@ -200,7 +200,7 @@ export function GroupRoom({
         unreachable={unreachable}
         onHome={onHome}
         onBack={() => {
-          sessionStorage.setItem(GONE_KEY, unreachable ? 'We could not reach the game server. Check your internet connection and try again.' : `We could not find a room with the code ${spaced(code)}. Check the code and try again.`);
+          sessionStorage.setItem(GONE_KEY, unreachable ? 'We could not reach the game server. Check your internet connection and try again.' : `We could not find a room with the code ${code}. Check the code and try again.`);
           sessionStorage.removeItem(readyKey(code));
           onBack();
         }}
@@ -225,7 +225,7 @@ export function GroupRoom({
   if (!room.view) {
     return (
       <div className="pg-root">
-        <Topbar subtitle={`Room ${spaced(code)}`} onBrand={onHome} />
+        <Topbar subtitle={`Room ${code}`} onBrand={onHome} />
         <div className="pg-setup"><p className="pg-lead gp-connecting">Connecting to the room…</p></div>
         <PlayFooter note="Group games need an internet connection" />
       </div>
@@ -264,7 +264,7 @@ function MissingRoom({ code, unreachable, onBack, onHome }: { code: string; unre
           {unreachable ? (
             'We could not connect. Check your internet connection, then try again.'
           ) : (
-            <>There is no room with the code <b className="gp-code-inline">{spaced(code)}</b>, or it has expired.</>
+            <>There is no room with the code <b className="gp-code-inline">{code}</b>, or it has expired.</>
           )}
         </p>
         <p className="gp-countdown" role="timer" aria-live="polite">
@@ -302,7 +302,7 @@ function NameGate({ code, onName, onBack, onHome }: { code: string; onName: (nam
           <span><SuitIcon suit="S" /></span><span className="r"><SuitIcon suit="H" /></span><span><SuitIcon suit="C" /></span><span className="r"><SuitIcon suit="D" /></span>
         </div>
         <h1>You’re invited!</h1>
-        <p className="pg-lead">Join the game in room <b className="gp-code-inline">{spaced(code)}</b>.</p>
+        <p className="pg-lead">Join the game in room <b className="gp-code-inline">{code}</b>.</p>
         <label className="pg-field">
           <span>Your name</span>
           <input
@@ -356,7 +356,7 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
 
   return (
     <div className="pg-root">
-      <Topbar subtitle={`Room ${spaced(view.code)}`} onBrand={() => tryLeave('home')}>
+      <Topbar subtitle={`Room ${view.code}`} onBrand={() => tryLeave('home')}>
         <button type="button" className="btn pg-nav-extra" onClick={() => tryLeave('group')}>
           <LogOut size={15} className="pg-quit-icon" />
           Leave
@@ -367,7 +367,7 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
         <p className="pg-lead">Share this link with your friends. They open it, type a name, and they’re in.</p>
 
         <div className="gp-invite">
-          <div className="gp-code" aria-label={`Room code ${view.code}`}>{spaced(view.code)}</div>
+          <div className="gp-code" aria-label={`Room code ${view.code}`}>{view.code}</div>
           <div className="gp-link-row">
             <input className="gp-link-input" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
             <button className="pg-btn primary gp-copy" onClick={() => copy('link')}>
@@ -470,7 +470,7 @@ function GroupTable({ view, room, onLeave }: { view: RoomView; room: RoomClient;
       history={view.history}
       startDealer={view.startDealer}
       gameNo={view.gameNo}
-      subtitle={`Room ${spaced(view.code)} • ${seats.length} players`}
+      subtitle={`Room ${view.code} • ${seats.length} players`}
       footerNote="Group game · you only ever see your own cards"
       onBid={(n) => room.send({ t: 'bid', n })}
       onWildcard={(suit) => room.send({ t: 'wild', suit })}

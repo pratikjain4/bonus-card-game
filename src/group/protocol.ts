@@ -8,9 +8,9 @@ export const MIN_ROOM_PLAYERS = 4;
 export const MAX_ROOM_PLAYERS = 7;
 export const MAX_NAME_LENGTH = 14;
 
-/** Room codes: 8 lowercase characters, without look-alikes (no 0 / o, 1 / i / l). 31^8 ≈ 850 billion combinations. */
-export const CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
-export const CODE_LENGTH = 8;
+/** Room codes: 5 lowercase letters, no digits (26^5 ≈ 11.9 million combinations). */
+export const CODE_ALPHABET = 'abcdefghijklmnopqrstuvwxyz';
+export const CODE_LENGTH = 5;
 export const isRoomCode = (s: string) =>
   s.length === CODE_LENGTH && [...s].every((ch) => CODE_ALPHABET.includes(ch));
 /** Tidies what a person typed or pasted into a room code (capitals are fine: links made earlier in capitals still work). */

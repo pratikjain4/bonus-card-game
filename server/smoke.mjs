@@ -50,10 +50,10 @@ class Client {
 
 const created = await fetch(`${BASE}/api/rooms`, { method: 'POST' }).then((r) => r.json());
 const code = created.code;
-check(/^[a-hjkmnp-z2-9]{8}$/.test(code), `room code looks right (${code})`);
+check(/^[a-z]{5}$/.test(code), `room code looks right (${code})`);
 
 // --- a bad code is refused without making a room
-const ghost = new Client('zzzz2222', 'Ghost');
+const ghost = new Client('zzzzz', 'Ghost');
 await until(() => ghost.closed, 'closing for an unknown room');
 check(ghost.closed.code === 4004, 'joining a room that does not exist is refused (4004)');
 

@@ -12,7 +12,7 @@ import { PlayGame, type PlayRoute } from './play/PlayGame';
 //   /scoreboard            the scorecard
 //   /play-vs-bots          Play vs Bots: setup          /play-vs-bots/game   Play vs Bots: a game in progress
 //   /group-play            Group Play: create or join a room
-//   /room/abcd2345         inside a room (this is the link friends are sent)
+//   /room/abcde         inside a room (this is the link friends are sent)
 type Route =
   | { name: 'home' } // the start page with the three choices
   | { name: 'scoreboard' }
