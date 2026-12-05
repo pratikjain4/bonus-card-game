@@ -409,3 +409,4 @@ a.brand-link { color: inherit; text-decoration: none; cursor: pointer; }
 .suit-icon { display: block; width: .8em; height: .8em; }
 .pc-corner i { display: block; line-height: 1; }
 .pg-wild b { display: inline-flex; align-items: center; }
+.pg-setup-suits span { margin: 0 .15em; }

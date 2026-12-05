@@ -554,7 +554,7 @@ export function PlayGame({
         {header}
         <div className="pg-setup">
           <div className="pg-setup-suits" aria-hidden="true">
-            <span>♠</span><span className="r">♥</span><span>♣</span><span className="r">♦</span>
+            <span><SuitIcon suit="S" /></span><span className="r"><SuitIcon suit="H" /></span><span><SuitIcon suit="C" /></span><span className="r"><SuitIcon suit="D" /></span>
           </div>
           <h1>Bonus Card Game</h1>
           <p className="pg-lead">
