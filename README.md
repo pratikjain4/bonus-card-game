@@ -9,8 +9,56 @@ A modern web app for tracking scores in the **Bonus** card game (4–7 players, 
 - **Play-Round Gating:** Actual wins (`Act`) stay locked until all estimates are valid and you click **Play Round** (or **Play**). Other rounds stay locked while a round is in progress.
 - **Scoring:** Matching your estimate awards `10 + Actual` points; missing awards your `Actual` score.
 - **Two Views:** Switch anytime between **Bento** (live leaderboard, score trend chart, validator gauge, round cards) and **Classic** (full table view).
-- **Play vs Bots:** Tap **Play vs Bots** (next to New Game) to actually play the game: a real 52-card deck, you pick the cards, 3–6 computer players (Basic, Intermediate or Expert) estimate and play, with animations and the full scorecard (bid / won / points / totals, dealer marker, trick log) tracked automatically. Rules: after the estimates, the player with the highest estimate (the first to estimate on a tie) picks the round's **wildcard suit**; follow suit if you can, otherwise play any card (a pass) or a wildcard, which beats every other suit (the higher wildcard wins), the dealer cannot make the bids add up to the number of tricks, and the last round is a blind one-card round.
+- **Play vs Bots:** Tap **Play Game** (next to New Game) and choose **Play vs Bots** to actually play the game: a real 52-card deck, you pick the cards, 3–6 computer players (Basic, Intermediate or Expert) estimate and play, with animations and the full scorecard (bid / won / points / totals, dealer marker, trick log) tracked automatically. Rules: after the estimates, the player with the highest estimate (the first to estimate on a tie) picks the round's **wildcard suit**; follow suit if you can, otherwise play any card (a pass) or a wildcard, which beats every other suit (the higher wildcard wins), the dealer cannot make the bids add up to the number of tricks, and the last round is a blind one-card round.
+- **Refresh-safe:** both game modes survive a page refresh (and pull-to-refresh on phones) and carry on from where they were. Play vs Bots saves its game in your browser for up to 12 hours.
+- **Group Play (online, with friends):** Open **Play Game** and choose **Group Play**. Create a room, share its link (or its 8-character code), and friends join from their own phones or laptops. The host can add bots to fill empty seats, and start once 4 to 7 players are in. Everyone sees only their own cards; a server deals and checks every move, and a refreshed or dropped player is put back in their seat. See **Group Play setup** below.
 - **Auto-Save & Themes:** Player names, scores, view preference, and Light / Black-and-Grey Dark Mode save automatically in your browser.
+
+---
+
+## Group Play setup (one-time, free)
+
+Play vs Bots runs entirely in the browser. **Group Play** also needs a small game server, because the cards must be dealt and the moves checked in one trusted place. It runs on Cloudflare (Workers + Durable Objects, one per room) and costs nothing at this scale. The website itself can stay on Vercel.
+
+```
+browser (Vercel site)  ──WebSocket──►  Cloudflare Worker  ──►  one Durable Object per room
+```
+
+### Try it on your own computer
+
+```bash
+npm install
+npm run install:server     # once: installs the server's tools into server/
+npm run dev:server         # terminal 1: game server on http://localhost:8787
+npm run dev                # terminal 2: the website on http://localhost:4800
+```
+
+Open the site, choose **Play Game → Group Play → Create room**, then open the invite link in a second browser window (or a private window) to be a second player.
+To check the server on its own, run `npm --prefix server run smoke` while it is running.
+
+### Put it online
+
+1. Make a free account at https://dash.cloudflare.com (no card needed for the free plan).
+2. Deploy the server. The first time, it opens a browser to log in:
+   ```bash
+   npm run install:server
+   npm run deploy:server
+   ```
+   It prints an address such as `https://bonus-card-game-server.YOURNAME.workers.dev`.
+3. In Vercel, open the project, then **Settings → Environment Variables**, and add
+   `VITE_GROUP_SERVER_URL` = that address (no trailing slash). Redeploy the site so it picks the value up.
+4. Recommended: in `server/wrangler.toml` change `ALLOWED_ORIGINS` from `"*"` to your own site, e.g. `"https://your-game.vercel.app,http://localhost:4800"`, then run `npm run deploy:server` again. This stops other websites from using your server.
+
+Friends then open `https://your-game.vercel.app/room/abcd2345` (the link the lobby shows) and type a name.
+
+### How it behaves
+
+- Rooms hold 4 to 7 players (people and bots). The host starts the game and moves rounds on; if the host leaves, the next person becomes host.
+- Someone who refreshes the page, or loses signal, gets their seat and cards back automatically. If they have dropped out and the table is waiting for them, the host can let a bot take over; a player who chooses Leave is replaced by a bot straight away.
+- A round summary moves on by itself after a minute if the host does not press Next.
+- Group bots are Basic or Intermediate (the Expert bot is too heavy for the server).
+- A room nobody has visited for 6 hours is deleted. Nothing is stored about players beyond the name they typed.
+- There is no turn timer: a slow player holds up the table (the host can replace a disconnected one).
 
 ---
 

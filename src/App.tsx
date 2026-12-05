@@ -14,6 +14,7 @@ import {
   Pencil,
   Play,
   RotateCcw,
+  Eraser,
   Sun,
   Table2,
   Trash2,
@@ -894,13 +895,13 @@ export default function App({ onPlay }: { onPlay?: () => void } = {}) {
               className="btn btn-danger-outline"
               onClick={handleNewGame}
             >
-              <RotateCcw size={15} className="new-game-icon" />
-              New Game
+              <Eraser size={15} className="new-game-icon" />
+              Clear
             </button>
 
             {onPlay && (
               <button type="button" className="btn btn-play" onClick={onPlay}>
-                Play vs Bots
+                Play Game
               </button>
             )}
 

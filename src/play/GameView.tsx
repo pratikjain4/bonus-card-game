@@ -1,0 +1,759 @@
+// The card table: seats, the cards on the felt, your hand, the estimate buttons, the round summary and the final results,
+// with all their animations. It does not decide anything about the game: it shows the HandState it is given and reports what the
+// person clicks. Play vs Bots (PlayGame.tsx) and Group Play (group/GroupGame.tsx) both put it on screen.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Bot, Eye, LogOut, RotateCcw, WifiOff } from 'lucide-react';
+import { Confetti } from '../components/Confetti';
+import { ConfirmModal } from '../components/ConfirmModal';
+import {
+  calculateRoundScore,
+  createEmptyRounds,
+  getDealerIndexForRound,
+  getMedalTier,
+  getPlayerStats,
+  isExactEstimateHit,
+  type Player,
+  type RoundData,
+} from '../game/bonusRules';
+import { playChime, playSuccess, playTick } from '../game/sound';
+import { SuitIcon } from './SuitIcon';
+import { cardId, cardName, isRedSuit, sameCard, SUIT_NAME, SUITS, type Card, type Suit } from './cards';
+import {
+  blockedBid,
+  isTrickComplete,
+  legalBids,
+  legalCards,
+  roundCardCounts,
+  trickWinner,
+  tricksInRound,
+  wildcardChooser,
+  type HandState,
+} from './engine';
+import { PlayingCard } from './PlayingCard';
+import { Scorecard } from './Scorecard';
+import { SPEED } from './speed';
+import { PlayFooter, Topbar } from './Topbar';
+import type { GameStage, HistoryEntry, Seat } from './types';
+import './play.css';
+
+const ordinal = (n: number) => ['1st', '2nd', '3rd'][n] ?? `${n + 1}th`;
+
+export interface ConfirmText {
+  title: string;
+  message: string;
+  confirm: string;
+}
+
+export interface GameViewProps {
+  seats: Seat[];
+  /** Index of the person looking at the screen. */
+  me: number;
+  stage: GameStage;
+  hand: HandState;
+  history: HistoryEntry[];
+  startDealer: number;
+  /** Changes with every new game, so the animations start from scratch. */
+  gameNo: number;
+  subtitle: string;
+  footerNote: string;
+
+  onBid: (n: number) => void;
+  onWildcard: (suit: Suit) => void;
+  onPlay: (card: Card) => void;
+  /** Moving on from the round summary; undefined when this person may not do it (group games: only the host). */
+  onNextRound?: () => void;
+  /** Shown instead of the Next Round button when onNextRound is undefined. */
+  nextWaitingText?: string;
+
+  /** The brand link (back to the scorecard). */
+  onHome: () => void;
+  homeConfirm: ConfirmText;
+  /** The Quit button. */
+  onQuit: () => void;
+  quitConfirm: ConfirmText;
+  quitLabel?: string;
+  /** The New Game button; leave undefined to hide it. */
+  onNewGame?: () => void;
+  newGameConfirm?: ConfirmText;
+
+  /** Game over: the main button (Play again), and further buttons before / after "View full tables". */
+  onPlayAgain?: () => void;
+  overBefore?: { label: string; onClick: () => void }[];
+  overAfter?: { label: string; onClick: () => void }[];
+  overNote?: string;
+
+  /** Group games: lets the host hand a dropped player's seat to a bot. */
+  onReplaceWithBot?: (seatIndex: number) => void;
+}
+
+export function GameView(p: GameViewProps) {
+  const { seats, me, stage, hand, history, startDealer, gameNo } = p;
+
+  const [selected, setSelected] = useState<Card | null>(null);
+  const [sweeping, setSweeping] = useState<number | null>(null);
+  const [gatherTo, setGatherTo] = useState<number | null>(null); // seat whose card the other cards slide under
+  const [showScore, setShowScore] = useState(false);
+  const [confirm, setConfirm] = useState<'home' | 'new' | 'quit' | null>(null);
+  const [wildAnnounce, setWildAnnounce] = useState<{ suit: Suit; by: number } | null>(null);
+  const [overOpen, setOverOpen] = useState(true);
+  const [bursts, setBursts] = useState<{ x: number; y: number }[]>([]);
+
+  const n = seats.length;
+  const counts = useMemo(() => roundCardCounts(n), [n]);
+  const dealerOf = (r: number) => getDealerIndexForRound(r, startDealer, n);
+
+  const players: Player[] = useMemo(() => seats.map((s) => ({ id: s.id, name: s.name, color: s.color })), [seats]);
+
+  // ---- the tracking data (same shape the scorecard app uses) ----
+  const rounds: RoundData[] = useMemo(() => {
+    const base = createEmptyRounds(players);
+    return base.map((r, i) => {
+      const entries = { ...r.entries };
+      const h = history[i];
+      if (h) {
+        players.forEach((pl, pi) => (entries[pl.id] = { estimate: h.bids[pi], actual: h.won[pi] }));
+        return { ...r, started: true, completed: true, entries };
+      }
+      if (hand.roundIndex === i) {
+        const playing = hand.phase === 'playing' || hand.phase === 'done';
+        players.forEach((pl, pi) => {
+          entries[pl.id] = { estimate: hand.bids[pi], actual: playing ? hand.tricksWon[pi] : null };
+        });
+        return { ...r, started: playing, completed: false, entries };
+      }
+      return r;
+    });
+  }, [players, history, hand]);
+
+  const stats = useMemo(() => getPlayerStats(rounds, players, true), [rounds, players]);
+
+  // ---- the end of a trick: show all the cards, slide them under the winner's card, then fly the stack up to the winner's name.
+  // (The game itself awards the trick a moment later, which clears these again.)
+  const trickDone = isTrickComplete(hand);
+  const winnerNow = trickDone ? trickWinner(hand.trick, hand.trump) : null;
+  const trickKey = trickDone && stage === 'playing' ? `${gameNo}-${hand.roundIndex}-${hand.tricks.length}` : null;
+  useEffect(() => {
+    if (!trickKey || winnerNow === null) {
+      setGatherTo(null);
+      setSweeping(null);
+      return;
+    }
+    const ids = [
+      window.setTimeout(() => setGatherTo(winnerNow), 900 * SPEED),
+      window.setTimeout(() => setSweeping(winnerNow), 2600 * SPEED),
+    ];
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [trickKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a chime when you win a trick, and when you hit your estimate at the end of a round
+  const seenTricks = useRef({ round: hand.roundIndex, n: hand.tricks.length });
+  useEffect(() => {
+    const prev = seenTricks.current;
+    if (prev.round === hand.roundIndex && hand.tricks.length > prev.n && hand.tricks[hand.tricks.length - 1].winner === me) playChime();
+    seenTricks.current = { round: hand.roundIndex, n: hand.tricks.length };
+  }, [hand.roundIndex, hand.tricks.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const prevStage = useRef(stage);
+  useEffect(() => {
+    if (prevStage.current === 'playing' && stage === 'summary' && hand.bids[me] === hand.tricksWon[me]) playChime();
+    if (prevStage.current !== 'over' && stage === 'over') playSuccess();
+    prevStage.current = stage;
+  }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // celebrate the winner(s) with bursts from the top of the screen
+  useEffect(() => {
+    if (stage !== 'over') return;
+    setOverOpen(true);
+    setBursts([
+      { x: window.innerWidth * 0.3, y: window.innerHeight * 0.35 },
+      { x: window.innerWidth * 0.7, y: window.innerHeight * 0.35 },
+    ]);
+  }, [stage]);
+
+  // ---- human actions ----
+  const humanBids = stage === 'playing' && hand.phase === 'bidding' && hand.turn === me;
+  // a short pause after the last estimate before the wildcard popup appears
+  const inWildPhase = stage === 'playing' && hand.phase === 'wildcard';
+  const [wildReady, setWildReady] = useState(false);
+  useEffect(() => {
+    if (!inWildPhase) {
+      setWildReady(false);
+      return;
+    }
+    const t = window.setTimeout(() => setWildReady(true), 2000 * SPEED);
+    return () => window.clearTimeout(t);
+  }, [inWildPhase]);
+  const humanPicksWild = inWildPhase && wildReady && hand.turn === me;
+  const humanPlays = stage === 'playing' && hand.phase === 'playing' && hand.turn === me && !trickDone && !wildAnnounce;
+  const legal = humanPlays ? legalCards(hand, me) : [];
+
+  const doBid = (b: number) => {
+    if (humanBids) p.onBid(b);
+  };
+  const pickWild = (suit: Suit) => {
+    if (humanPicksWild) p.onWildcard(suit);
+  };
+
+  // where the card you just played was in your hand, so it can glide from there onto the table
+  const launchRef = useRef<DOMRect | null>(null);
+  const glide = (el: HTMLElement | null) => {
+    const from = launchRef.current;
+    if (!el || !from) return;
+    launchRef.current = null;
+    const to = el.getBoundingClientRect();
+    if (!to.width) return;
+    const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+    const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+    const sc = from.width / to.width;
+    el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(${sc})`, offset: 0 },
+        { transform: 'translate(0, 0) scale(1)', offset: 1 },
+      ],
+      { duration: Math.max(80, 520 * SPEED), easing: 'cubic-bezier(.25,.8,.3,1)' },
+    );
+  };
+
+  const doPlay = (card: Card) => {
+    if (!humanPlays) return;
+    const src = document.querySelector('.pg-hand .pc-btn.is-selected .pc');
+    launchRef.current = src ? src.getBoundingClientRect() : null;
+    setSelected(null);
+    p.onPlay(card);
+  };
+
+  const clickCard = (card: Card) => {
+    if (!humanPlays) return;
+    if (!legal.some((c) => sameCard(c, card))) return; // cards you may not play do nothing
+    if (selected && sameCard(selected, card)) doPlay(card);
+    else setSelected(card);
+  };
+
+  // the game is always shown in the light theme; the scorecard app's own theme comes back on exit
+  useEffect(() => {
+    const root = document.documentElement;
+    const before = root.getAttribute('data-theme');
+    root.setAttribute('data-theme', 'light');
+    return () => {
+      if (before) root.setAttribute('data-theme', before);
+    };
+  }, []);
+
+  // a card that is picked but not confirmed within 5 seconds drops back down
+  useEffect(() => {
+    if (!selected) return;
+    const t = window.setTimeout(() => setSelected(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [selected]);
+
+  // Enter plays the selected card
+  const selRef = useRef({ selected, doPlay });
+  selRef.current = { selected, doPlay };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' && selRef.current.selected) selRef.current.doPlay(selRef.current.selected);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const nameOf = (i: number) => seats[i].name + (seats[i].offline ? ' (offline)' : '');
+
+  // reminder: if you have not acted 8 s into your turn, three quiet ticks 1 s apart, then (after a 5 s pause) three more
+  const myTurnKey =
+    stage === 'playing' && hand.turn === me && (hand.phase === 'bidding' || (hand.phase === 'playing' && !trickDone))
+      ? `${gameNo}-${hand.roundIndex}-${hand.phase}-${hand.tricks.length}-${hand.trick.length}`
+      : null;
+  useEffect(() => {
+    if (!myTurnKey) return;
+    const ids = [8000, 9000, 10000, 15000, 16000, 17000].map((ms) => window.setTimeout(playTick, ms));
+    return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [myTurnKey]);
+
+  // announce the wildcard to everyone for 3 s when it has been chosen (not again when you just reconnected to a round in progress)
+  const announced = useRef(hand.trump ? `${gameNo}-${hand.roundIndex}` : '');
+  useEffect(() => {
+    if (!hand.trump || stage !== 'playing') return;
+    const key = `${gameNo}-${hand.roundIndex}`;
+    if (announced.current === key) return;
+    announced.current = key;
+    setWildAnnounce({ suit: hand.trump, by: wildcardChooser({ ...hand, phase: 'wildcard' }) });
+    const id = window.setTimeout(() => setWildAnnounce(null), 3000 * SPEED);
+    return () => window.clearTimeout(id);
+  }, [hand.trump, hand.roundIndex, stage, gameNo]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const gatherDelta = useRef(new Map<HTMLElement, { dx: number; dy: number }>());
+  // the other cards of a finished trick slide under the winner's card, then the stack flies up to the winner's name
+  useLayoutEffect(() => {
+    const slots = Array.from(document.querySelectorAll<HTMLElement>('.pg-slot[data-seat]'));
+    const win = gatherTo === null ? undefined : slots.find((el) => Number(el.dataset.seat) === gatherTo);
+    const target = win?.getBoundingClientRect();
+    const nameBox = win?.closest('.pg-seat')?.querySelector('.pg-seat-card')?.getBoundingClientRect();
+    // the stack's own centre is the winner's slot; lift it to the name row (the slot itself is not moved by this)
+    const lift = sweeping !== null && target && nameBox ? nameBox.top + nameBox.height / 2 - (target.top + target.height / 2) : 0;
+    const fly = sweeping !== null ? ` translate(0px, ${lift}px) scale(.3)` : '';
+    slots.forEach((el) => {
+      const seat = el.closest<HTMLElement>('.pg-seat');
+      if (!win || !target) {
+        el.style.transform = '';
+        if (seat) seat.style.zIndex = '';
+        return;
+      }
+      if (el === win) {
+        el.style.transform = fly.trim();
+        if (seat) seat.style.zIndex = '5';
+        return;
+      }
+      let d = gatherDelta.current.get(el);
+      if (!d || sweeping === null) {
+        const r = el.getBoundingClientRect(); // (not yet moved)
+        d = { dx: target.left + target.width / 2 - (r.left + r.width / 2), dy: target.top - r.top };
+        gatherDelta.current.set(el, d);
+      }
+      el.style.transform = `translate(${d.dx}px, ${d.dy}px)${fly}`;
+      if (seat) seat.style.zIndex = '4';
+    });
+  }, [gatherTo, sweeping]);
+
+  // phones: the hand overlaps. Cards you can play get more room; the greyed-out ones squeeze together to make it
+  const [viewW, setViewW] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const onResize = () => setViewW(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const handRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = handRef.current;
+    if (!el) return;
+    const btns = Array.from(el.querySelectorAll<HTMLElement>('.pc-btn'));
+    btns.forEach((b) => (b.style.marginLeft = ''));
+    if (viewW > 640 || btns.length < 2 || btns.some((b) => b.classList.contains('blind'))) return;
+    const cs = getComputedStyle(el);
+    const width = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const cw = btns[0].offsetWidth;
+    if (!cw) return;
+    const playable = btns.map((b) => b.classList.contains('playable'));
+    const count = btns.length;
+    const room = width - cw;
+    const even = Math.min(cw + 6, room / (count - 1)); // the spacing the hand always had
+    const strips: number[] = Array(count - 1).fill(even);
+    const pCount = playable.slice(0, -1).filter(Boolean).length;
+    const dCount = count - 1 - pCount;
+    if (pCount > 0 && dCount > 0) {
+      // a playable card sits on top of the card after it; if that one is greyed out, the playable card gets its full width so the
+      // greyed-out card starts right after it and stays visible. The greyed-out cards squeeze together to pay for it.
+      const dMin = 15;
+      const wanted = playable.slice(0, -1).map((isP, i) => (isP ? (playable[i + 1] ? even : cw) : 0));
+      const wantedSum = wanted.reduce((x, y) => x + y, 0);
+      const avail = room - dCount * dMin;
+      const f = wantedSum > avail ? Math.max(0.35, avail / wantedSum) : 1;
+      const used = wantedSum * f;
+      const sd = Math.min(even, dMin + Math.max(0, avail - used) / dCount);
+      playable.slice(0, -1).forEach((isP, i) => (strips[i] = isP ? wanted[i] * f : sd));
+    }
+    btns.forEach((b, i) => {
+      if (i > 0) b.style.marginLeft = `${strips[i - 1] - cw}px`;
+    });
+  });
+
+  // when a card leaves your hand, the others slide over to close the gap (FLIP on layout position)
+  const prevPos = useRef<{ round: number; pos: Map<string, number> }>({ round: -1, pos: new Map() });
+  useLayoutEffect(() => {
+    const el = handRef.current;
+    const round = gameNo * 100 + hand.roundIndex;
+    const pos = new Map<string, number>();
+    el?.querySelectorAll<HTMLElement>('.pc-btn[data-cid]').forEach((b) => pos.set(b.dataset.cid!, b.offsetLeft));
+    const prev = prevPos.current;
+    if (el && prev.round === round && pos.size <= prev.pos.size) {
+      el.querySelectorAll<HTMLElement>('.pc-btn[data-cid]').forEach((b) => {
+        const was = prev.pos.get(b.dataset.cid!);
+        const dx = was === undefined ? 0 : was - b.offsetLeft;
+        if (Math.abs(dx) > 1)
+          b.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], {
+            duration: Math.max(80, 650 * SPEED),
+            easing: 'cubic-bezier(.22,.8,.25,1)',
+          });
+      });
+    }
+    prevPos.current = { round, pos };
+  });
+
+  // ---------------------------------------------------------------- derived display values
+  const target = tricksInRound(hand.cards);
+  const blind = hand.cards === 0;
+  const myHand = hand.hands[me];
+  const bidBlocked = humanBids ? blockedBid(hand, me) : null;
+
+  let status = '';
+  if (stage === 'playing') {
+    if (hand.phase === 'bidding') {
+      status = humanBids ? 'Your Estimate ?' : `${nameOf(hand.turn)} is estimating…`;
+    } else if (hand.phase === 'wildcard') {
+      status = humanPicksWild ? 'Choose the wildcard suit' : `${nameOf(hand.turn)} is choosing the wildcard…`;
+    } else if (hand.phase === 'playing') {
+      if (trickDone) status = `${seats[winnerNow!].name} wins the trick`;
+      else if (humanPlays)
+        status = selected ? `Tap ${cardName(selected)} again (or press Enter) to play it` : blind ? 'Your turn — play your blind card' : 'Your turn — pick a card';
+      else if (hand.turn === me) status = 'Your turn';
+      else status = `${nameOf(hand.turn)} is playing…`;
+    } else status = 'Round complete';
+  }
+
+  // the next step, shown in the top bar
+  let nextStep: string | null = null;
+  if (stage === 'playing') {
+    if (hand.phase === 'bidding') nextStep = `${seats[hand.turn].name} to estimate`;
+    else if (hand.phase === 'wildcard') nextStep = `${seats[hand.turn].name} to pick the wildcard`;
+    else if (hand.phase === 'playing')
+      nextStep = trickDone ? `${seats[winnerNow!].name} wins the trick` : `${seats[hand.turn].name} to play`;
+    else nextStep = 'Round complete';
+  } else if (stage === 'summary') nextStep = 'Round complete';
+  else if (stage === 'over') nextStep = 'Game over';
+
+  // someone the table is waiting on has dropped out: the host may hand their seat to a bot
+  const stuckOn =
+    stage === 'playing' && !trickDone && hand.phase !== 'done' && seats[hand.turn]?.offline && !seats[hand.turn].isBot ? hand.turn : null;
+
+  const standings = seats
+    .map((s, i) => ({ s, i, total: stats[s.id]?.total ?? 0, hits: stats[s.id]?.hits ?? 0 }))
+    .sort((a, b) => b.total - a.total);
+  const totals = standings.map((x) => x.total);
+
+  const slotFor = (i: number): { card?: Card; held?: boolean } => {
+    const played = hand.trick.find((pl) => pl.player === i);
+    if (played) return { card: played.card };
+    if (blind && !seats[i].isMe && hand.hands[i].length) return { card: hand.hands[i][0], held: true };
+    return {};
+  };
+
+  const lastRound = hand.roundIndex >= counts.length - 1;
+  const confirmText = confirm === 'home' ? p.homeConfirm : confirm === 'new' ? p.newGameConfirm : confirm === 'quit' ? p.quitConfirm : undefined;
+  const runConfirmed = () => {
+    const which = confirm;
+    setConfirm(null);
+    if (which === 'home') p.onHome();
+    else if (which === 'new') p.onNewGame?.();
+    else if (which === 'quit') p.onQuit();
+  };
+
+  const myName = (s: Seat) => (s.isMe ? (s.name.toLowerCase() === 'you' ? 'You' : `${s.name} ( You )`) : s.name);
+
+  return (
+    <div className="pg-root">
+      <Topbar subtitle={p.subtitle} onBrand={() => setConfirm('home')}>
+        {p.onNewGame && (
+          <button type="button" className="btn btn-danger-outline" onClick={() => setConfirm('new')}>
+            <RotateCcw size={15} className="new-game-icon" />
+            New Game
+          </button>
+        )}
+        <button type="button" className="btn pg-nav-extra" onClick={() => setShowScore((v) => !v)}>
+          <Eye size={15} className={`pg-eye-icon ${showScore ? '' : 'is-dim'}`} />
+          Scorecard
+        </button>
+        <button type="button" className="btn pg-nav-extra" onClick={() => setConfirm('quit')}>
+          <LogOut size={15} className="pg-quit-icon" />
+          {p.quitLabel ?? 'Quit'}
+        </button>
+      </Topbar>
+      <Confetti active={stage === 'over'} bursts={bursts} />
+
+      {/* top bar */}
+      <div className="pg-bar">
+        <div className="pg-bar-info">
+          <span className="pg-badge">{blind ? 0 : hand.cards}</span>
+          <div>
+            <div className="pg-bar-title">Round {hand.roundIndex + 1}</div>
+            <div className="pg-bar-sub">
+              {blind ? 'Blind round' : `${hand.cards} cards each`}
+              {' · '}Dealer {seats[hand.dealer].name}
+              {nextStep && ` · ${nextStep}`}
+            </div>
+          </div>
+        </div>
+        {hand.trump && (
+          <div className={`pg-wild ${isRedSuit(hand.trump) ? 'is-red' : ''}`} title={`Wildcard suit: ${SUIT_NAME[hand.trump]} — beats every other suit when you cannot follow the led suit`}>
+            <span>Wildcard</span>
+            <b aria-label={SUIT_NAME[hand.trump]}><SuitIcon suit={hand.trump} /></b>
+          </div>
+        )}
+        <div className="pg-bar-actions pg-bar-extra">
+          <button className="pg-btn small pg-icon-btn" onClick={() => setShowScore((v) => !v)}>
+            <Eye size={14} className={`pg-eye-icon ${showScore ? '' : 'is-dim'}`} />
+            Scorecard
+          </button>
+          <button className="pg-btn small pg-icon-btn" onClick={() => setConfirm('quit')}>
+            <LogOut size={14} className="pg-quit-icon" />
+            {p.quitLabel ?? 'Quit'}
+          </button>
+        </div>
+      </div>
+
+      {/* table */}
+      <div className={`pg-table ${n > 4 ? 'is-crowded' : ''} ${n > 5 ? 'is-packed' : ''}`} style={{ ['--n' as string]: n }}>
+        {wildAnnounce && (
+          <div className="pg-wild-announce" role="status" aria-live="polite">
+            <small>{seats[wildAnnounce.by].isMe ? 'You chose the wildcard' : `${seats[wildAnnounce.by].name} chose the wildcard`}</small>
+            <span className={isRedSuit(wildAnnounce.suit) ? 'is-red' : ''} aria-label={SUIT_NAME[wildAnnounce.suit]}><SuitIcon suit={wildAnnounce.suit} /></span>
+          </div>
+        )}
+        {seats.map((s, i) => {
+          const active = stage === 'playing' && !trickDone && hand.phase !== 'done' && hand.turn === i;
+          const slot = slotFor(i);
+          const isWin = winnerNow === i || sweeping === i;
+          return (
+            <div key={s.id} className={`pg-seat ${active ? 'is-active' : ''} ${s.isMe ? 'is-me' : ''} ${s.offline ? 'is-offline' : ''}`} style={{ gridColumn: i + 1 }}>
+              <div className="pg-seat-card" style={{ ['--c' as string]: s.color }}>
+                <div className="pg-seat-head">
+                  <div className="pg-seat-name">
+                    <span className="pg-dot" style={{ background: s.color }} />
+                    <span>{myName(s)}</span>
+                    {hand.dealer === i && <em className="pg-d" title="Dealer">D</em>}
+                    {s.isBot && <Bot size={16} className={`pg-bot-icon ${active ? 'is-thinking' : ''}`} aria-label="computer player" />}
+                    {s.offline && <WifiOff size={14} className="pg-offline-icon" aria-label="disconnected" />}
+                  </div>
+                  <div className="pg-seat-total">{stats[s.id]?.total ?? 0} pts</div>
+                </div>
+                <div className="pg-seat-stats">
+                  <span key={`b${hand.bids[i]}`} className={`pg-chip ${hand.bids[i] !== null ? 'pop' : ''}`}>
+                    Estimate <b>{hand.bids[i] ?? '–'}</b>
+                  </span>
+                  <span key={`w${hand.tricksWon[i]}`} className={`pg-chip ${hand.tricksWon[i] ? 'pop' : ''} ${hand.tricks.length > 0 && hand.bids[i] !== null && hand.tricksWon[i] === hand.bids[i] ? 'ok' : ''}`}>
+                    Actual <b>{hand.bids[i] === null ? '–' : hand.tricksWon[i]}</b>
+                  </span>
+                </div>
+              </div>
+              <div
+                data-seat={i}
+                className={`pg-slot ${sweeping !== null ? 'sweep' : ''}`}
+                style={{ ['--dx' as string]: sweeping !== null ? sweeping - i : 0 }}
+              >
+                {slot.card && (
+                  <PlayingCard
+                    key={cardId(slot.card) + (slot.held ? 'h' : 'p')}
+                    card={slot.card}
+                    ref={s.isMe && !slot.held ? glide : undefined}
+                    className={`${hand.trump === slot.card.suit && !slot.held ? 'wild-badge' : ''} ${slot.held ? 'held' : s.isMe ? 'is-mine' : 'thrown from-above'} ${isWin && !slot.held && winnerNow === i ? 'is-winner' : ''}`}
+                  />
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* bidding */}
+      {humanBids && (
+        <div className="pg-bidbox">
+          <div className="pg-status is-you">{status}</div>
+          <div className="pg-bid-row">
+            {Array.from({ length: target + 1 }, (_, b) => {
+              const ok = legalBids(hand, me).includes(b);
+              return (
+                <button
+                  key={b}
+                  className="pg-bid-btn"
+                  style={{ ['--k' as string]: target > 0 ? b / target : 0 }}
+                  disabled={!ok}
+                  title={!ok ? `As dealer you can't estimate ${b}: the estimates would add up to ${target}` : `Estimate ${b}`}
+                  onClick={() => doBid(b)}
+                >
+                  {b}
+                </button>
+              );
+            })}
+          </div>
+          {bidBlocked !== null && <div className="pg-bid-note">You are last to estimate, so you can’t choose {bidBlocked}.</div>}
+          {blind && <div className="pg-bid-note">Blind round: you can see everyone else’s card, but not yours.</div>}
+        </div>
+      )}
+
+      {/* your hand */}
+      <div className={`pg-hand ${humanPlays ? '' : 'is-wait'}`} ref={handRef} key={`${gameNo}-${hand.roundIndex}`} style={{ ['--n' as string]: Math.max(myHand.length, 2) }}>
+        {blind ? (
+          myHand.length > 0 && (
+            <button
+              className={`pc-btn blind ${hand.phase !== 'playing' ? 'is-locked' : ''} ${humanPlays ? 'playable' : ''} ${selected ? 'is-selected' : ''}`}
+              style={{ ['--i' as string]: 0 }}
+              onClick={() => (humanPlays ? (selected ? doPlay(myHand[0]) : setSelected(myHand[0])) : undefined)}
+              aria-label="Your blind card"
+            >
+              <PlayingCard faceDown />
+              <span className="pg-blind-label">Your blind card</span>
+            </button>
+          )
+        ) : (
+          myHand.map((c, i) => {
+            const isLegal = humanPlays && legal.some((l) => sameCard(l, c));
+            const isSel = selected !== null && sameCard(selected, c);
+            return (
+              <button
+                key={cardId(c)}
+                data-cid={cardId(c)}
+                className={`pc-btn ${hand.trump === c.suit ? 'is-wild' : ''} ${isLegal ? 'playable' : ''} ${humanPlays && !isLegal ? 'is-illegal' : ''} ${hand.phase !== 'playing' ? 'is-locked' : ''} ${isSel ? 'is-selected' : ''}`}
+                style={{ ['--i' as string]: i }}
+                disabled={hand.phase !== 'playing' || (humanPlays && !isLegal)}
+                onClick={() => clickCard(c)}
+                aria-label={`${cardName(c)}${isLegal ? ', playable' : ''}`}
+              >
+                <PlayingCard card={c} />
+              </button>
+            );
+          })
+        )}
+      </div>
+      {!humanBids && <div className={`pg-status ${humanPlays ? 'is-you' : ''}`}>{status}</div>}
+      {stuckOn !== null && p.onReplaceWithBot && (
+        <div className="pg-stuck">
+          <span>{seats[stuckOn].name} has lost their connection.</span>
+          <button className="pg-btn small" onClick={() => p.onReplaceWithBot!(stuckOn)}>
+            <Bot size={14} /> Let a bot take over
+          </button>
+        </div>
+      )}
+
+      {/* trick log */}
+      {hand.tricks.length > 0 && (
+        <div className="pg-panel">
+          <h3>Current Round</h3>
+          <ol className="pg-tricks">
+            {hand.tricks.map((t, k) => (
+              <li key={k}>
+                <span className="pg-tn">#{k + 1}</span>
+                {t.plays.map((pl) => (
+                  <span
+                    key={pl.player}
+                    className={`pg-tc ${isRedSuit(pl.card.suit) ? 'is-red' : ''} ${pl.player === t.winner ? 'won' : ''}`}
+                    title={seats[pl.player].name}
+                    style={{ ['--c' as string]: seats[pl.player].color }}
+                  >
+                    {cardName(pl.card)}
+                    {seats[pl.player].isBot && <Bot size={11} className="pg-bot-icon pg-bot-mini" aria-label="computer player" />}
+                  </span>
+                ))}
+                <span className="pg-tw">
+                  → {seats[t.winner].name}
+                  {seats[t.winner].isBot && <Bot size={14} className="pg-bot-icon" aria-label="computer player" />}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {showScore && (
+        <div className="pg-panel">
+          <h3>Scorecard</h3>
+          <Scorecard botIds={seats.filter((x) => x.isBot).map((x) => x.id)} players={players} rounds={rounds} dealerOf={dealerOf} currentRound={stage === 'over' ? -1 : hand.roundIndex} />
+        </div>
+      )}
+
+      {/* the highest estimate names the wildcard suit */}
+      {humanPicksWild && (
+        <div className="pg-modal" role="dialog" aria-modal="true" aria-label="Choose the wildcard suit">
+          <div className="pg-modal-card pg-wild-card">
+            <h2>You have the highest bid.<br />Choose your Wildcard</h2>
+            <div className="pg-wild-suits">
+              {SUITS.map((su) => (
+                <button key={su} className={`pg-wild-suit ${isRedSuit(su) ? 'is-red' : ''}`} onClick={() => pickWild(su)} aria-label={SUIT_NAME[su]} title={SUIT_NAME[su]}>
+                  <SuitIcon suit={su} />
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* round summary */}
+      {stage === 'summary' && (
+        <div className="pg-modal" role="dialog" aria-modal="true">
+          <div className="pg-modal-card pg-sum-card">
+            <h2>Round {hand.roundIndex + 1} complete</h2>
+            <table className="pg-sum">
+              <thead>
+                <tr><th>Player</th><th>Estimate</th><th>Actual</th><th>BONUS</th><th>Round Total</th><th>Grand Total</th></tr>
+              </thead>
+              <tbody>
+                {seats.map((s, i) => {
+                  const exact = isExactEstimateHit(hand.bids[i], hand.tricksWon[i]);
+                  const roundTotal = calculateRoundScore(hand.bids[i], hand.tricksWon[i]) ?? 0;
+                  return (
+                    <tr key={s.id} className={exact ? 'hit' : ''} style={{ ['--d' as string]: `${i * 90}ms` }}>
+                      <td><span className="pg-dot" style={{ background: s.color }} /> {s.isMe ? 'You' : s.name}</td>
+                      <td>{hand.bids[i]}</td>
+                      <td>{hand.tricksWon[i]}</td>
+                      <td className="pts">{exact ? '+10' : '0'}</td>
+                      <td>{roundTotal}</td>
+                      <td><b>{stats[s.id]?.total ?? 0}</b></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {p.onNextRound ? (
+              <button className="pg-btn primary" autoFocus onClick={p.onNextRound}>
+                {lastRound ? 'See final results' : 'Next Round'}
+              </button>
+            ) : (
+              <p className="pg-wait">{p.nextWaitingText ?? 'Waiting…'}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* game over */}
+      {stage === 'over' && overOpen && (
+        <div className="pg-modal" role="dialog" aria-modal="true">
+          <div className="pg-modal-card pg-over">
+            <h2>{standings[0].s.isMe && totals.filter((t) => t === totals[0]).length === 1 ? 'You win! 🏆' : `${standings[0].s.name} wins!`}</h2>
+            <ol className="pg-standings">
+              {standings.map((x, k) => {
+                const tier = getMedalTier(x.total, totals);
+                return (
+                  <li key={x.s.id} className={`${tier ?? ''}`} style={{ ['--d' as string]: `${k * 110}ms` }}>
+                    <span className="pg-place">{tier ? ['🥇', '🥈', '🥉'][['gold', 'silver', 'bronze'].indexOf(tier)] : ordinal(k)}</span>
+                    <span className="pg-dot" style={{ background: x.s.color }} />
+                    <span className="pg-pname">{myName(x.s)}</span>
+                    <small>{x.hits} exact</small>
+                    <b>{x.total}</b>
+                  </li>
+                );
+              })}
+            </ol>
+            {p.overNote && <p className="pg-wait">{p.overNote}</p>}
+            <div className="pg-actions">
+              {p.onPlayAgain && (
+                <button className="pg-btn primary" autoFocus onClick={p.onPlayAgain}>Play again</button>
+              )}
+              {p.overBefore?.map((b) => (
+                <button key={b.label} className="pg-btn" onClick={b.onClick}>{b.label}</button>
+              ))}
+              <button className="pg-btn" onClick={() => { setShowScore(true); setOverOpen(false); }}>View full tables</button>
+              {p.overAfter?.map((b) => (
+                <button key={b.label} className="pg-btn" onClick={b.onClick}>{b.label}</button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {stage === 'over' && !overOpen && (
+        <div className="pg-playrow">
+          <button className="pg-btn primary" onClick={() => setOverOpen(true)}>Show results</button>
+          {p.onPlayAgain && <button className="pg-btn" onClick={p.onPlayAgain}>Play again</button>}
+        </div>
+      )}
+
+      <ConfirmModal
+        open={confirm !== null && !!confirmText}
+        title={confirmText?.title ?? ''}
+        message={confirmText?.message ?? ''}
+        confirmLabel={confirmText?.confirm ?? 'OK'}
+        cancelLabel="Keep playing"
+        onConfirm={runConfirmed}
+        onCancel={() => setConfirm(null)}
+      />
+      <PlayFooter note={p.footerNote} />
+    </div>
+  );
+}

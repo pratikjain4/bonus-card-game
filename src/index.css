@@ -2625,7 +2625,7 @@ tfoot .col-count {
   color: #0b0b0f;
 }
 
-/* New Game button: the arrow turns counter-clockwise (the way it points) on hover */
+/* Clear button: the eraser wipes side to side on hover */
 .new-game-icon {
   transform-origin: 50% 50%;
 }
@@ -2634,10 +2634,16 @@ tfoot .col-count {
 }
 @keyframes new-game-spin {
   from {
-    transform: rotate(0deg);
+    transform: translateX(0) rotate(0deg);
+  }
+  25% {
+    transform: translateX(-3px) rotate(-12deg);
+  }
+  75% {
+    transform: translateX(3px) rotate(12deg);
   }
   to {
-    transform: rotate(-360deg);
+    transform: translateX(0) rotate(0deg);
   }
 }
 @media (prefers-reduced-motion: reduce) {

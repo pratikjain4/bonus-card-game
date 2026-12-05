@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "release": "node scripts/release.mjs",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "dev:server": "npm --prefix server run dev",
+    "deploy:server": "npm --prefix server run deploy",
+    "install:server": "npm --prefix server install"
   },
   "dependencies": {
     "lucide-react": "^0.511.0",

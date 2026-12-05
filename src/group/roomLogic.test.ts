@@ -1,0 +1,272 @@
+import { describe, expect, it } from 'vitest';
+import { createDeck, sameCard } from '../play/cards';
+import { legalBids, legalCards, roundCardCounts, type HandState } from '../play/engine';
+import { hydrateHand } from './hydrate';
+import { CODE_ALPHABET, isRoomCode, normalizeRoomCode, type ClientMsg } from './protocol';
+import {
+  addPerson,
+  applyAction,
+  createRoom,
+  isAbandoned,
+  nextDelay,
+  removePerson,
+  sanitizeName,
+  step,
+  viewFor,
+  type RoomState,
+} from './roomLogic';
+
+// a small seeded random generator so the tests are repeatable
+function seeded(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 2 ** 32;
+  };
+}
+
+const NOBODY = new Set<string>();
+const ctxAt = (now: number, rng = seeded(1), online: ReadonlySet<string> = NOBODY) => ({ now, rng, online });
+
+function lobbyWith(people: string[], bots = 0, rng = seeded(7)): RoomState {
+  let room = createRoom('abcd2345', 0);
+  people.forEach((name, i) => {
+    const r = addPerson(room, name, `token-${i}`, 0);
+    if (!r.ok) throw new Error(r.error);
+    room = r.room;
+  });
+  for (let b = 0; b < bots; b++) {
+    const r = applyAction(room, room.hostId, { t: 'addBot', level: 'basic' }, ctxAt(0, rng));
+    if (!r.ok) throw new Error(r.error);
+    room = r.room;
+  }
+  return room;
+}
+
+const must = (r: ReturnType<typeof applyAction>): RoomState => {
+  if (!r.ok) throw new Error(r.error);
+  return r.room;
+};
+
+/** What a well-behaved person would send for the current situation, or null if nothing is needed from a person. */
+function personMove(room: RoomState, seatId: string): ClientMsg | null {
+  const h = room.hand as HandState;
+  const i = room.seats.findIndex((s) => s.id === seatId);
+  if (room.stage !== 'playing' || h.turn !== i) return null;
+  if (h.phase === 'bidding') return { t: 'bid', n: legalBids(h, i)[0] };
+  if (h.phase === 'wildcard') return { t: 'wild', suit: 'H' };
+  if (h.phase === 'playing' && h.trick.length < h.hands.length) return { t: 'play', card: legalCards(h, i)[0] };
+  return null;
+}
+
+/** Runs a whole game: persons act at once, everything else runs through the timer steps. */
+function playToTheEnd(start: RoomState, rng = seeded(3)): RoomState {
+  let room = start;
+  let now = 1000;
+  for (let guard = 0; guard < 20000 && room.stage !== 'over'; guard++) {
+    const person = room.seats.find((s) => s.bot === null && personMove(room, s.id));
+    if (person) {
+      room = must(applyAction(room, person.id, personMove(room, person.id)!, ctxAt(now, rng)));
+      continue;
+    }
+    if (room.stage === 'summary') {
+      room = must(applyAction(room, room.hostId, { t: 'next' }, ctxAt(now, rng)));
+      continue;
+    }
+    expect(room.due, 'the room must either wait for a person or have a step due').not.toBeNull();
+    now = room.due!;
+    room = step(room, ctxAt(now, rng));
+  }
+  return room;
+}
+
+describe('room codes', () => {
+  it('uses an alphabet without look-alike characters and accepts only 8 characters', () => {
+    expect(CODE_ALPHABET).not.toMatch(/[01oil]/);
+    expect(CODE_ALPHABET).toBe(CODE_ALPHABET.toLowerCase());
+    expect(isRoomCode('abcd2345')).toBe(true);
+    expect(isRoomCode('abcd234')).toBe(false);
+    expect(isRoomCode('abcd234o')).toBe(false);
+    expect(normalizeRoomCode(' abcd-2345 ')).toBe('abcd2345');
+    expect(normalizeRoomCode('ABCD2345')).toBe('abcd2345'); // links made in capitals still work
+  });
+});
+
+describe('lobby', () => {
+  it('makes the first person the host and keeps names tidy and unique', () => {
+    let room = createRoom('abcd2345', 0);
+    for (const n of ['  Asha  ', 'asha', '<b>Bo</b>', '']) {
+      const r = addPerson(room, n, `t${n}`, 0);
+      if (r.ok) room = r.room;
+    }
+    expect(room.hostId).toBe(room.seats[0].id);
+    expect(room.seats.map((s) => s.name)).toEqual(['Asha', 'asha 2', 'bBo/b', 'Player']);
+    expect(sanitizeName('x'.repeat(40))).toHaveLength(14);
+  });
+
+  it('only lets the host start, and needs 4 to 7 players', () => {
+    const three = lobbyWith(['A', 'B', 'C']);
+    expect(applyAction(three, three.hostId, { t: 'start' }, ctxAt(1)).ok).toBe(false);
+    const four = must(applyAction(three, three.hostId, { t: 'addBot', level: 'basic' }, ctxAt(1)));
+    const guest = four.seats[1].id;
+    expect(applyAction(four, guest, { t: 'start' }, ctxAt(1)).ok).toBe(false);
+    expect(must(applyAction(four, four.hostId, { t: 'start' }, ctxAt(1))).stage).toBe('playing');
+  });
+
+  it('refuses an 8th player and anyone arriving after the game has started', () => {
+    const seven = lobbyWith(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+    expect(addPerson(seven, 'H', 't', 0).ok).toBe(false);
+    const started = must(applyAction(seven, seven.hostId, { t: 'start' }, ctxAt(1)));
+    expect(addPerson(started, 'late', 't', 0).ok).toBe(false);
+  });
+
+  it('only offers the cheap bot levels', () => {
+    const room = lobbyWith(['A']);
+    expect(applyAction(room, room.hostId, { t: 'addBot', level: 'expert' }, ctxAt(1)).ok).toBe(false);
+  });
+
+  it('passes the host role on when the host leaves, and is abandoned when nobody is left', () => {
+    const room = lobbyWith(['A', 'B', 'C']);
+    const left = removePerson(room, room.hostId);
+    expect(left.seats).toHaveLength(2);
+    expect(left.hostId).toBe(left.seats[0].id);
+    let empty = left;
+    for (const s of left.seats) empty = removePerson(empty, s.id);
+    expect(isAbandoned(empty)).toBe(true);
+  });
+});
+
+describe('what each player may see', () => {
+  const started = must(applyAction(lobbyWith(['A', 'B', 'C', 'D']), 'p0', { t: 'start' }, ctxAt(1)));
+
+  it('shows you only your own cards', () => {
+    const h = started.hand!;
+    for (let i = 0; i < 4; i++) {
+      const view = viewFor(started, started.seats[i].id, NOBODY);
+      expect(view.you).toBe(i);
+      expect(view.hand!.mine).toEqual(h.hands[i]);
+      // nothing in the view may contain another player's card
+      const json = JSON.stringify(view);
+      for (let j = 0; j < 4; j++) {
+        if (j === i) continue;
+        for (const c of h.hands[j]) expect(json.includes(JSON.stringify(c)) && !h.hands[i].some((m) => sameCard(m, c))).toBe(false);
+      }
+      expect(view.hand!.sizes).toEqual(h.hands.map((x) => x.length));
+      expect(json).not.toContain('token');
+    }
+  });
+
+  it('rebuilds a playable hand on the receiving side', () => {
+    const view = viewFor(started, 'p1', NOBODY);
+    const hand = hydrateHand(view.hand!, view.you);
+    expect(hand.hands[1]).toEqual(started.hand!.hands[1]);
+    expect(hand.hands[0]).toHaveLength(started.hand!.hands[0].length);
+    expect(legalBids(hand, 1)).toEqual(legalBids(started.hand!, 1));
+  });
+
+  it('in the blind round shows everyone else’s card but not your own', () => {
+    let room = started;
+    room = { ...room, hand: { ...room.hand!, roundIndex: 13, cards: 0, hands: [[{ suit: 'S', rank: 14 }], [{ suit: 'H', rank: 9 }], [{ suit: 'C', rank: 3 }], [{ suit: 'D', rank: 5 }]] } };
+    const view = viewFor(room, 'p2', NOBODY);
+    expect(view.hand!.mine).toEqual([]);
+    expect(view.hand!.blindCards).toEqual([{ suit: 'S', rank: 14 }, { suit: 'H', rank: 9 }, null, { suit: 'D', rank: 5 }]);
+    expect(JSON.stringify(view)).not.toContain('"rank":3');
+    const hand = hydrateHand(view.hand!, view.you);
+    expect(hand.hands[2]).toHaveLength(1);
+    expect(hand.hands[0]).toEqual([{ suit: 'S', rank: 14 }]);
+  });
+});
+
+describe('moves are checked by the server', () => {
+  const started = must(applyAction(lobbyWith(['A', 'B', 'C', 'D']), 'p0', { t: 'start' }, ctxAt(1)));
+  const first = started.hand!.turn;
+  const firstId = started.seats[first].id;
+  const other = started.seats[(first + 1) % 4].id;
+
+  it('rejects an estimate out of turn, out of range, or fractional', () => {
+    expect(applyAction(started, other, { t: 'bid', n: 1 }, ctxAt(2)).ok).toBe(false);
+    expect(applyAction(started, firstId, { t: 'bid', n: 99 }, ctxAt(2)).ok).toBe(false);
+    expect(applyAction(started, firstId, { t: 'bid', n: 1.5 }, ctxAt(2)).ok).toBe(false);
+    expect(applyAction(started, firstId, { t: 'play', card: { suit: 'S', rank: 2 } }, ctxAt(2)).ok).toBe(false);
+    expect(applyAction(started, firstId, { t: 'bid', n: 2 }, ctxAt(2)).ok).toBe(true);
+  });
+
+  it('rejects playing a card you do not hold or must not play', () => {
+    let room = started;
+    const rng = seeded(11);
+    // everybody estimates, the chooser names a wildcard
+    while (room.hand!.phase !== 'playing') {
+      const h = room.hand!;
+      const id = room.seats[h.turn].id;
+      room = must(applyAction(room, id, h.phase === 'bidding' ? { t: 'bid', n: legalBids(h, h.turn)[0] } : { t: 'wild', suit: 'D' }, ctxAt(3, rng)));
+    }
+    const h = room.hand!;
+    const id = room.seats[h.turn].id;
+    const notMine = createDeck().find((c) => !h.hands[h.turn].some((m) => sameCard(m, c)))!;
+    expect(applyAction(room, id, { t: 'play', card: notMine }, ctxAt(4)).ok).toBe(false);
+    expect(applyAction(room, id, { t: 'play', card: { suit: 'X', rank: 99 } as never }, ctxAt(4)).ok).toBe(false);
+    expect(applyAction(room, id, { t: 'play', card: h.hands[h.turn][0] }, ctxAt(4)).ok).toBe(true);
+  });
+
+  it('lets only the host run the game', () => {
+    const guest = started.seats[1].id;
+    for (const msg of [{ t: 'next' }, { t: 'again' }, { t: 'toLobby' }, { t: 'kick', id: 'p2' }] as ClientMsg[])
+      expect(applyAction(started, guest, msg, ctxAt(2)).ok).toBe(false);
+  });
+});
+
+describe('a whole game', () => {
+  it('plays every round to the end with people and bots', () => {
+    const start = must(applyAction(lobbyWith(['Asha', 'Bo'], 3), 'p0', { t: 'start' }, ctxAt(1, seeded(5))));
+    const end = playToTheEnd(start);
+    expect(end.stage).toBe('over');
+    const rounds = roundCardCounts(5).length;
+    expect(end.history).toHaveLength(rounds);
+    // every round, each trick was won by somebody, so the tricks add up to the cards dealt
+    end.history.forEach((h, r) => {
+      const cards = roundCardCounts(5)[r];
+      expect(h.won.reduce((a, b) => a + b, 0)).toBe(cards === 0 ? 1 : cards);
+    });
+  });
+
+  it('works for every table size from 4 to 7', () => {
+    for (let n = 4; n <= 7; n++) {
+      const start = must(applyAction(lobbyWith(['Host'], n - 1), 'p0', { t: 'start' }, ctxAt(1, seeded(n))));
+      expect(playToTheEnd(start, seeded(n + 100)).history).toHaveLength(roundCardCounts(n).length);
+    }
+  });
+
+  it('waits for a person but never for a bot', () => {
+    const start = must(applyAction(lobbyWith(['Asha'], 3), 'p0', { t: 'start' }, ctxAt(1)));
+    const rng = seeded(2);
+    const turnIsBot = start.seats[start.hand!.turn].bot !== null;
+    expect(nextDelay(start, rng) !== null).toBe(turnIsBot);
+  });
+});
+
+describe('leaving and dropping out', () => {
+  const started = must(applyAction(lobbyWith(['A', 'B', 'C', 'D']), 'p0', { t: 'start' }, ctxAt(1)));
+
+  it('hands the seat of a player who leaves mid-game to a bot, and the game goes on', () => {
+    const after = must(applyAction(started, 'p2', { t: 'leave' }, ctxAt(2)));
+    expect(after.stage).toBe('playing');
+    expect(after.seats[2].bot).toBe('intermediate');
+    expect(after.seats[2].token).toBe('');
+    expect(playToTheEnd(after).stage).toBe('over');
+  });
+
+  it('lets the host replace a dropped player, but not one who is still connected', () => {
+    const online = new Set(['p0', 'p1', 'p2', 'p3']);
+    expect(applyAction(started, 'p0', { t: 'kick', id: 'p3' }, ctxAt(2, seeded(1), online)).ok).toBe(false);
+    online.delete('p3');
+    const after = must(applyAction(started, 'p0', { t: 'kick', id: 'p3' }, ctxAt(2, seeded(1), online)));
+    expect(after.seats[3].bot).not.toBeNull();
+  });
+
+  it('can go back to the lobby and start again', () => {
+    const lobby = must(applyAction(started, 'p0', { t: 'toLobby' }, ctxAt(2)));
+    expect(lobby.stage).toBe('lobby');
+    expect(lobby.hand).toBeNull();
+    expect(must(applyAction(lobby, 'p0', { t: 'start' }, ctxAt(3))).gameNo).toBe(started.gameNo + 1);
+  });
+});

@@ -920,7 +920,7 @@ export function PhoneView({
                   onPlay();
                 }}
               >
-                Play vs Bots
+                Play Game
               </button>
             )}
 

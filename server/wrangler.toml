@@ -1,0 +1,21 @@
+# Group Play game server: one Cloudflare Worker, one Durable Object per room.
+# Deploy with `npm run deploy` (see ../README.md, "Group Play").
+name = "bonus-card-game-server"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+# SQLite-backed Durable Objects are the kind the free plan allows.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[vars]
+# Websites that may use this server (comma separated). "*" lets any site connect, which is fine while you try things out.
+# Once the game is live on Vercel, replace it with your own address, e.g.
+#   ALLOWED_ORIGINS = "https://your-game.vercel.app,http://localhost:4800"
+# Entries may use a wildcard subdomain, e.g. "https://*.vercel.app".
+ALLOWED_ORIGINS = "*"
