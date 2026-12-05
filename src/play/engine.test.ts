@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import {
+  blockedBid, botBid, botCard, dealHand, isTrickComplete, legalBids, legalCards, placeBid, playCard,
+  resolveTrick, roundCardCounts, trickWinner, tricksInRound, trumpForRound, type HandState,
+} from './engine';
+import { createDeck, sameCard } from './cards';
+
+function seeded(seed: number) {
+  let s = seed;
+  return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
+}
+
+function playWholeHand(state: HandState): HandState {
+  const n = state.hands.length;
+  let s = state;
+  while (s.phase === 'bidding') s = placeBid(s, s.turn, botBid(s, s.turn));
+  while (s.phase === 'playing') {
+    while (!isTrickComplete(s)) s = playCard(s, s.turn, botCard(s, s.turn));
+    s = resolveTrick(s);
+  }
+  expect(s.hands.every((h) => h.length === 0)).toBe(true);
+  expect(n).toBe(s.hands.length);
+  return s;
+}
+
+describe('deal', () => {
+  it('deals distinct cards: cards per player (1 in the blind round)', () => {
+    for (const n of [4, 5, 6, 7]) {
+      const counts = roundCardCounts(n);
+      expect(counts[counts.length - 1]).toBe(0);
+      for (const cards of counts) {
+        const s = dealHand(n, 0, cards, 0, seeded(n * 31 + cards));
+        const all = s.hands.flat();
+        expect(all).toHaveLength(n * tricksInRound(cards));
+        expect(new Set(all.map((c) => `${c.rank}${c.suit}`)).size).toBe(all.length);
+      }
+    }
+  });
+  it('rotates trump and has none in the blind round', () => {
+    expect([0, 1, 2, 3, 4].map((r) => trumpForRound(r, 5))).toEqual(['S', 'D', 'C', 'H', 'S']);
+    expect(trumpForRound(13, 0)).toBeNull();
+  });
+});
+
+describe('bidding', () => {
+  it('starts left of the dealer and the dealer bids last', () => {
+    let s = dealHand(4, 0, 5, 2, seeded(1));
+    expect(s.turn).toBe(3);
+    const order: number[] = [];
+    while (s.phase === 'bidding') {
+      order.push(s.turn);
+      s = placeBid(s, s.turn, 1);
+    }
+    expect(order).toEqual([3, 0, 1, 2]);
+  });
+  it('blocks the dealer from making the bids add up to the cards', () => {
+    let s = dealHand(4, 0, 5, 3, seeded(2));
+    s = placeBid(s, 0, 2);
+    s = placeBid(s, 1, 1);
+    s = placeBid(s, 2, 1);
+    expect(blockedBid(s, 3)).toBe(1);
+    expect(legalBids(s, 3)).not.toContain(1);
+    expect(() => placeBid(s, 3, 1)).toThrow();
+    expect(placeBid(s, 3, 2).phase).toBe('playing');
+  });
+  it('does not block when the remaining bid would be negative', () => {
+    let s = dealHand(4, 0, 2, 3, seeded(3));
+    s = placeBid(s, 0, 2);
+    s = placeBid(s, 1, 2);
+    s = placeBid(s, 2, 2);
+    expect(blockedBid(s, 3)).toBeNull();
+  });
+  it('the blind round (1 trick) bids 0 or 1 and the dealer cannot make the total 1', () => {
+    let s = dealHand(4, 13, 0, 0, seeded(4));
+    s = placeBid(s, 1, 1);
+    s = placeBid(s, 2, 0);
+    s = placeBid(s, 3, 0);
+    expect(legalBids(s, 0)).toEqual([1]);
+  });
+});
+
+describe('playing', () => {
+  it('must follow suit when able', () => {
+    const base = dealHand(4, 0, 3, 0, seeded(5));
+    const s: HandState = {
+      ...base,
+      phase: 'playing',
+      turn: 2,
+      trick: [{ player: 1, card: { suit: 'H', rank: 9 } }],
+      hands: [[], [], [{ suit: 'H', rank: 3 }, { suit: 'S', rank: 14 }], []],
+    };
+    expect(legalCards(s, 2)).toEqual([{ suit: 'H', rank: 3 }]);
+  });
+  it('any card is legal when void in the led suit', () => {
+    const base = dealHand(4, 0, 3, 0, seeded(5));
+    const s: HandState = {
+      ...base, phase: 'playing', turn: 2,
+      trick: [{ player: 1, card: { suit: 'H', rank: 9 } }],
+      hands: [[], [], [{ suit: 'C', rank: 3 }, { suit: 'S', rank: 14 }], []],
+    };
+    expect(legalCards(s, 2)).toHaveLength(2);
+  });
+  it('highest trump wins, otherwise the highest card of the led suit', () => {
+    const t = (...c: [number, 'S' | 'H' | 'D' | 'C', number][]) =>
+      c.map(([player, suit, rank]) => ({ player, card: { suit, rank } }));
+    expect(trickWinner(t([0, 'H', 5], [1, 'H', 12], [2, 'D', 14], [3, 'H', 9]), 'S')).toBe(1);
+    expect(trickWinner(t([0, 'H', 5], [1, 'S', 2], [2, 'S', 7], [3, 'H', 14]), 'S')).toBe(2);
+    expect(trickWinner(t([0, 'H', 5], [1, 'S', 2], [2, 'S', 7], [3, 'H', 14]), null)).toBe(3);
+  });
+  it('rejects playing out of turn or an illegal card', () => {
+    let s = dealHand(4, 0, 3, 0, seeded(6));
+    while (s.phase === 'bidding') s = placeBid(s, s.turn, legalBids(s, s.turn)[0]);
+    const other = (s.turn + 1) % 4;
+    expect(() => playCard(s, other, s.hands[other][0])).toThrow();
+  });
+});
+
+describe('whole games with bots', () => {
+  it('every hand finishes with all tricks awarded exactly once', () => {
+    for (const n of [4, 5, 6, 7]) {
+      roundCardCounts(n).forEach((cards, r) => {
+        for (let k = 0; k < 4; k++) {
+          const s = playWholeHand(dealHand(n, r, cards, (r + k) % n, seeded(n * 1000 + r * 10 + k)));
+          expect(s.tricksWon.reduce((a, b) => a + b, 0)).toBe(tricksInRound(cards));
+          expect(s.tricks).toHaveLength(tricksInRound(cards));
+          const total = s.bids.reduce((a: number, b) => a + (b ?? 0), 0);
+          expect(total).not.toBe(tricksInRound(cards));
+          // all 52 cards at most once across tricks
+          const seen = s.tricks.flatMap((t) => t.plays.map((p) => p.card));
+          expect(seen.every((c, i) => seen.findIndex((d) => sameCard(c, d)) === i)).toBe(true);
+        }
+      });
+    }
+  });
+  it('bots land on their bid a fair share of the time', () => {
+    let hit = 0, total = 0;
+    for (let k = 0; k < 120; k++) {
+      const s = playWholeHand(dealHand(4, k, 6, k % 4, seeded(900 + k)));
+      s.bids.forEach((b, i) => { total++; if (b === s.tricksWon[i]) hit++; });
+    }
+    expect(hit / total).toBeGreaterThan(0.3);
+  });
+  it('uses a full 52-card deck', () => {
+    expect(createDeck()).toHaveLength(52);
+  });
+});

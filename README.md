@@ -9,6 +9,7 @@ A modern web app for tracking scores in the **Bonus** card game (4–7 players, 
 - **Play-Round Gating:** Actual wins (`Act`) stay locked until all estimates are valid and you click **Play Round** (or **Play**). Other rounds stay locked while a round is in progress.
 - **Scoring:** Matching your estimate awards `10 + Actual` points; missing awards your `Actual` score.
 - **Two Views:** Switch anytime between **Bento** (live leaderboard, score trend chart, validator gauge, round cards) and **Classic** (full table view).
+- **Play vs Bots:** Tap **Play vs bots** (bottom right) to actually play the game: a real 52-card deck, you pick the cards, 3–6 computer players bid and play, with animations and the full scorecard (bid / won / points / totals, dealer marker, trick log) tracked automatically. Rules: the trump suit rotates every round, follow suit if you can, the dealer cannot make the bids add up to the number of tricks, and the last round is a blind one-card round.
 - **Auto-Save & Themes:** Player names, scores, view preference, and Light / Black-and-Grey Dark Mode save automatically in your browser.
 
 ---
