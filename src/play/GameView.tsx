@@ -224,6 +224,13 @@ export function GameView(p: GameViewProps) {
   // Throwing a card: press on it and flick it upwards (mouse or finger) to play it in one move.
   const flickRef = useRef<{ x: number; y: number; t: number; moved: boolean } | null>(null);
   const noClickUntil = useRef(0);
+  // a second tap only counts once the card has finished rising, so a quick double-tap cannot play it by accident
+  const selectedAt = useRef(0);
+  const RISE_MS = 380;
+  const select = (card: Card) => {
+    selectedAt.current = performance.now();
+    setSelected(card);
+  };
   const flickHandlers = (card: Card) => ({
     onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
       if (!humanPlays || e.button !== 0) return;
@@ -272,8 +279,9 @@ export function GameView(p: GameViewProps) {
     if (performance.now() < noClickUntil.current) return;
     if (!humanPlays) return;
     if (!legal.some((c) => sameCard(c, card))) return; // cards you may not play do nothing
-    if (selected && sameCard(selected, card)) doPlay(card);
-    else setSelected(card);
+    if (selected && sameCard(selected, card)) {
+      if (performance.now() - selectedAt.current >= RISE_MS) doPlay(card);
+    } else select(card);
   };
 
   // the game is always shown in the light theme; the scorecard app's own theme comes back on exit
@@ -286,23 +294,12 @@ export function GameView(p: GameViewProps) {
     };
   }, []);
 
-  // a card that is picked but not confirmed within 5 seconds drops back down
+  // a card that is picked but not played within 3 seconds drops back down
   useEffect(() => {
     if (!selected) return;
-    const t = window.setTimeout(() => setSelected(null), 5000);
+    const t = window.setTimeout(() => setSelected(null), 3000);
     return () => window.clearTimeout(t);
   }, [selected]);
-
-  // Enter plays the selected card
-  const selRef = useRef({ selected, doPlay });
-  selRef.current = { selected, doPlay };
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Enter' && selRef.current.selected) selRef.current.doPlay(selRef.current.selected);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
 
   const nameOf = (i: number) => seats[i].name + (seats[i].offline ? ' (offline)' : '');
 
@@ -441,7 +438,7 @@ export function GameView(p: GameViewProps) {
     } else if (hand.phase === 'playing') {
       if (trickDone) status = `${seats[winnerNow!].name} wins the trick`;
       else if (humanPlays)
-        status = selected ? `Tap ${cardName(selected)} again, press Enter, or swipe it up to play it` : blind ? 'Your turn — tap or swipe up your blind card' : 'Your turn — tap a card, or swipe one up to throw it';
+        status = selected ? `Tap ${cardName(selected)} again, or swipe it up, to play it` : blind ? 'Your turn — tap or swipe up your blind card' : 'Your turn — tap a card, or swipe one up to throw it';
       else if (hand.turn === me) status = 'Your turn';
       else status = `${nameOf(hand.turn)} is playing…`;
     } else status = 'Round complete';
@@ -487,7 +484,13 @@ export function GameView(p: GameViewProps) {
   const myName = (s: Seat) => (s.isMe ? (s.name.toLowerCase() === 'you' ? 'You' : `${s.name} ( You )`) : s.name);
 
   return (
-    <div className="pg-root">
+    // the table is played with the mouse or by touch only: Enter, Space, Tab and the arrow keys do nothing here
+    <div
+      className="pg-root"
+      onKeyDownCapture={(e) => {
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Tab' || e.key.startsWith('Arrow')) e.preventDefault();
+      }}
+    >
       <Topbar subtitle={p.subtitle} onBrand={() => setConfirm('home')}>
         {p.onNewGame && (
           <button type="button" className="btn btn-danger-outline" onClick={() => setConfirm('new')}>
@@ -623,7 +626,7 @@ export function GameView(p: GameViewProps) {
             <button
               className={`pc-btn blind ${hand.phase !== 'playing' ? 'is-locked' : ''} ${humanPlays ? 'playable' : ''} ${selected ? 'is-selected' : ''}`}
               style={{ ['--i' as string]: 0 }}
-              onClick={() => (humanPlays && performance.now() >= noClickUntil.current ? (selected ? doPlay(myHand[0]) : setSelected(myHand[0])) : undefined)}
+              onClick={() => (humanPlays && performance.now() >= noClickUntil.current ? (selected ? (performance.now() - selectedAt.current >= RISE_MS ? doPlay(myHand[0]) : undefined) : select(myHand[0])) : undefined)}
               {...flickHandlers(myHand[0])}
               aria-label="Your blind card"
             >
@@ -644,6 +647,8 @@ export function GameView(p: GameViewProps) {
                 disabled={hand.phase !== 'playing' || (humanPlays && !isLegal)}
                 onClick={() => clickCard(c)}
                 {...flickHandlers(c)}
+                // with a mouse, moving onto a different card puts the selected one back down, as if it was never selected
+                onPointerEnter={(e) => { if (e.pointerType === 'mouse' && isLegal && selected && !sameCard(selected, c)) setSelected(null); }}
                 aria-label={`${cardName(c)}${isLegal ? ', playable' : ''}`}
               >
                 <PlayingCard card={c} />
@@ -741,7 +746,7 @@ export function GameView(p: GameViewProps) {
               </tbody>
             </table>
             {p.onNextRound ? (
-              <button className="pg-btn primary" autoFocus onClick={p.onNextRound}>
+              <button className="pg-btn primary" onClick={p.onNextRound}>
                 {lastRound ? 'See final results' : 'Next Round'}
               </button>
             ) : (
@@ -773,7 +778,7 @@ export function GameView(p: GameViewProps) {
             {p.overNote && <p className="pg-wait">{p.overNote}</p>}
             <div className="pg-actions">
               {p.onPlayAgain && (
-                <button className="pg-btn primary" autoFocus onClick={p.onPlayAgain}>Play again</button>
+                <button className="pg-btn primary" onClick={p.onPlayAgain}>Play again</button>
               )}
               {p.overBefore?.map((b) => (
                 <button key={b.label} className="pg-btn" onClick={b.onClick}>{b.label}</button>
