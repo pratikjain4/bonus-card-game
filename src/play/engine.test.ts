@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BOT_LEVELS, blockedBid, botBid, botCard, dealHand, isTrickComplete, legalBids, legalCards, placeBid, playCard,
+  BOT_LEVELS, blockedBid, botBid, botCard, botWildcard, chooseWildcard, wildcardChooser, dealHand, isTrickComplete, legalBids, legalCards, placeBid, playCard,
   resolveTrick, roundCardCounts, trickWinner, tricksInRound, type HandState,
 } from './engine';
 import { createDeck, sameCard } from './cards';
@@ -10,10 +10,16 @@ function seeded(seed: number) {
   return () => ((s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296);
 }
 
+/** After the last estimate the highest estimate names the wildcard. */
+function pickWildcard(s: HandState, level: 'basic' | 'intermediate' | 'expert' = 'intermediate'): HandState {
+  return s.phase === 'wildcard' ? chooseWildcard(s, s.turn, botWildcard(s, s.turn, level)) : s;
+}
+
 function playWholeHand(state: HandState): HandState {
   const n = state.hands.length;
   let s = state;
   while (s.phase === 'bidding') s = placeBid(s, s.turn, botBid(s, s.turn));
+  s = pickWildcard(s);
   while (s.phase === 'playing') {
     while (!isTrickComplete(s)) s = playCard(s, s.turn, botCard(s, s.turn));
     s = resolveTrick(s);
@@ -36,7 +42,7 @@ describe('deal', () => {
       }
     }
   });
-  it('has no trump suit in any round', () => {
+  it('has no wildcard suit until the bidding is over', () => {
     for (const cards of roundCardCounts(4)) expect(dealHand(4, 3, cards, 0, seeded(cards)).trump).toBeNull();
   });
 });
@@ -60,7 +66,7 @@ describe('bidding', () => {
     expect(blockedBid(s, 3)).toBe(1);
     expect(legalBids(s, 3)).not.toContain(1);
     expect(() => placeBid(s, 3, 1)).toThrow();
-    expect(placeBid(s, 3, 2).phase).toBe('playing');
+    expect(placeBid(s, 3, 2).phase).toBe('wildcard');
   });
   it('does not block when the remaining bid would be negative', () => {
     let s = dealHand(4, 0, 2, 3, seeded(3));
@@ -109,6 +115,7 @@ describe('playing', () => {
   it('rejects playing out of turn or an illegal card', () => {
     let s = dealHand(4, 0, 3, 0, seeded(6));
     while (s.phase === 'bidding') s = placeBid(s, s.turn, legalBids(s, s.turn)[0]);
+    s = pickWildcard(s);
     const other = (s.turn + 1) % 4;
     expect(() => playCard(s, other, s.hands[other][0])).toThrow();
   });
@@ -155,6 +162,10 @@ describe('bot skill levels', () => {
           expect(legalBids(s, s.turn)).toContain(b);
           s = placeBid(s, s.turn, b);
         }
+        expect(s.phase).toBe('wildcard');
+        const suit = botWildcard(s, s.turn, level);
+        s = chooseWildcard(s, s.turn, suit);
+        expect(s.trump).toBe(suit);
         while (s.phase === 'playing') {
           if (isTrickComplete(s)) { s = resolveTrick(s); continue; }
           const card = botCard(s, s.turn, level);
@@ -165,4 +176,54 @@ describe('bot skill levels', () => {
       });
     });
   }
+});
+
+describe('wildcard', () => {
+  const bidAll = (s: HandState, bids: number[]) => {
+    for (const b of bids) s = placeBid(s, s.turn, b);
+    return s;
+  };
+  it('the highest estimate picks the suit; on a tie the one who estimated first', () => {
+    // dealer 3: estimating order is 0, 1, 2, 3
+    let s = bidAll(dealHand(4, 0, 6, 3, seeded(3)), [2, 3, 3, 1]);
+    expect(s.phase).toBe('wildcard');
+    expect(s.turn).toBe(1);
+    expect(wildcardChooser(s)).toBe(1);
+    s = bidAll(dealHand(4, 0, 6, 1, seeded(3)), [2, 3, 3, 1]); // dealer 1: order is 2, 3, 0, 1 -> player 3 was first with a 3
+    expect(s.turn).toBe(3);
+  });
+  it('even when everyone estimates 0, the first to estimate picks', () => {
+    const s = bidAll(dealHand(4, 0, 5, 2, seeded(4)), [0, 0, 0, 0]);
+    expect(s.phase).toBe('wildcard');
+    expect(s.turn).toBe(3);
+  });
+  it('works in the blind round too', () => {
+    const s = bidAll(dealHand(4, 0, 0, 0, seeded(5)), [0, 1, 1, 0]);
+    expect(s.phase).toBe('wildcard');
+    expect(s.turn).toBe(2);
+  });
+  it('only the chooser can name it, then play starts left of the dealer', () => {
+    const s = bidAll(dealHand(4, 0, 5, 3, seeded(6)), [1, 2, 1, 2]);
+    expect(() => chooseWildcard(s, 0, 'H')).toThrow();
+    const t = chooseWildcard(s, s.turn, 'H');
+    expect(t.trump).toBe('H');
+    expect(t.phase).toBe('playing');
+    expect(t.turn).toBe(0);
+  });
+  it('a wildcard beats the led suit and the higher wildcard wins', () => {
+    const t = (...c: [number, 'S' | 'H' | 'D' | 'C', number][]) =>
+      c.map(([player, suit, rank]) => ({ player, card: { suit, rank } }));
+    expect(trickWinner(t([0, 'S', 14], [1, 'D', 13], [2, 'H', 2], [3, 'S', 9]), 'H')).toBe(2);
+    expect(trickWinner(t([0, 'S', 14], [1, 'H', 5], [2, 'H', 9], [3, 'S', 9]), 'H')).toBe(2);
+    expect(trickWinner(t([0, 'H', 4], [1, 'H', 12], [2, 'S', 14], [3, 'H', 9]), 'H')).toBe(1); // led suit is the wildcard suit
+  });
+  it('you must follow suit; only without the led suit may you pass or use the wildcard', () => {
+    let s = dealHand(4, 0, 3, 0, seeded(8));
+    s = chooseWildcard(bidAll(s, [1, 1, 1, 1]), 1, 'H');
+    s = { ...s, hands: s.hands.map((h, i) => (i === 1 ? [{ suit: 'D' as const, rank: 3 }, { suit: 'H' as const, rank: 5 }, { suit: 'C' as const, rank: 7 }] : h)) };
+    s = { ...s, turn: 1, trick: [{ player: 0, card: { suit: 'S' as const, rank: 9 } }] };
+    expect(legalCards(s, 1)).toHaveLength(3); // void in spades: anything goes
+    s = { ...s, hands: s.hands.map((h, i) => (i === 1 ? [...h, { suit: 'S' as const, rank: 2 }] : h)) };
+    expect(legalCards(s, 1)).toEqual([{ suit: 'S', rank: 2 }]); // holding a spade: must follow, even with wildcards in hand
+  });
 });

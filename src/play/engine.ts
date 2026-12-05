@@ -21,12 +21,13 @@ export interface HandState {
   roundIndex: number;
   /** Cards each player holds (0 = the blind round, which deals 1 face-down card). */
   cards: number;
+  /** The wildcard suit of the round (chosen by the highest estimate after the bidding), or null until chosen. */
   trump: Suit | null;
   dealer: number;
   hands: Card[][];
   bids: (number | null)[];
   tricksWon: number[];
-  phase: 'bidding' | 'playing' | 'done';
+  phase: 'bidding' | 'wildcard' | 'playing' | 'done';
   /** Whose turn it is (bidding or playing). */
   turn: number;
   leader: number;
@@ -57,7 +58,7 @@ export function dealHand(
   return {
     roundIndex,
     cards,
-    trump: null, // no trump suit: the highest card of the led suit wins
+    trump: null, // the wildcard suit, chosen after the bidding
     dealer,
     hands,
     bids: Array(playerCount).fill(null),
@@ -96,10 +97,28 @@ export function placeBid(state: HandState, player: number, bid: number): HandSta
   bids[player] = bid;
   const n = bids.length;
   if (bids.every((b) => b !== null)) {
-    const first = (state.dealer + 1) % n;
-    return { ...state, bids, phase: 'playing', turn: first, leader: first };
+    // the highest estimate (the earliest to estimate, on a tie) now picks the wildcard suit
+    return { ...state, bids, phase: 'wildcard', turn: wildcardChooser({ ...state, bids }) };
   }
   return { ...state, bids, turn: (player + 1) % n };
+}
+
+/** Who picks the wildcard: the highest estimate; on a tie, the one who estimated first. */
+export function wildcardChooser(state: HandState): number {
+  const n = state.hands.length;
+  let best = (state.dealer + 1) % n;
+  for (let k = 1; k < n; k++) {
+    const p = (state.dealer + 1 + k) % n;
+    if ((state.bids[p] ?? 0) > (state.bids[best] ?? 0)) best = p;
+  }
+  return best;
+}
+
+/** The chooser names the wildcard suit and play begins. */
+export function chooseWildcard(state: HandState, player: number, suit: Suit): HandState {
+  if (state.phase !== 'wildcard' || state.turn !== player) throw new Error('Not this player’s turn to choose the wildcard');
+  const first = (state.dealer + 1) % state.hands.length;
+  return { ...state, trump: suit, phase: 'playing', turn: first, leader: first };
 }
 
 // ---------------------------------------------------------------- playing
@@ -405,6 +424,39 @@ function expertCard(state: HandState, player: number): Card {
     if (totals[i] > totals[bi] + 1e-9 || (Math.abs(totals[i] - totals[bi]) <= 1e-9 && sameCard(legal[i], fallback))) bi = i;
   }
   return legal[bi];
+}
+
+/** The bot names a wildcard suit. */
+export function botWildcard(state: HandState, player: number, level: BotLevel = 'intermediate'): Suit {
+  if (level === 'basic') return pick(SUITS);
+  const own = state.hands[player];
+  if (state.cards === 0) {
+    // blind round: its own card is unknown, so name the suit with the most unseen cards
+    const seen = state.hands.flatMap((h, i) => (i === player ? [] : h));
+    const count = (su: Suit) => createDeck().filter((c) => c.suit === su && !seen.some((x) => sameCard(x, c))).length;
+    return SUITS.slice().sort((a, b) => count(b) - count(a))[0];
+  }
+  const holding = (su: Suit) => own.filter((c) => c.suit === su);
+  const quality = (su: Suit) => holding(su).reduce((sum, c) => sum + 1 + c.rank / 14, 0);
+  const ranked = SUITS.slice().sort((a, b) => quality(b) - quality(a));
+  if (level === 'intermediate') return ranked[0];
+  // expert: try each suit, play the rest of the round out many times and keep the one that best suits its own estimate
+  const bid = state.bids[player] ?? 0;
+  const unseen = unseenCards(state, player);
+  const voids = state.hands.map(() => new Set<Suit>());
+  const totals = new Map<Suit, number>(SUITS.map((x) => [x, 0]));
+  const first = (state.dealer + 1) % state.hands.length;
+  let runs = 0;
+  const t0 = performance.now();
+  while (runs < 12 || (runs < 120 && performance.now() - t0 < SEARCH_MS)) {
+    const hands = sampleHands(state, player, voids, unseen);
+    for (const su of SUITS) {
+      const sim: HandState = { ...state, hands, trump: su, phase: 'playing', turn: first, leader: first, trick: [], tricks: [], tricksWon: state.hands.map(() => 0) };
+      totals.set(su, (totals.get(su) ?? 0) + (calculateRoundScore(bid, playOut(sim, false).tricksWon[player]) ?? 0));
+    }
+    runs++;
+  }
+  return SUITS.slice().sort((a, b) => (totals.get(b) ?? 0) - (totals.get(a) ?? 0) || ranked.indexOf(a) - ranked.indexOf(b))[0];
 }
 
 export function botBid(state: HandState, player: number, level: BotLevel = 'intermediate'): number {

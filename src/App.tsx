@@ -141,7 +141,7 @@ function loadSavedState(): SavedState | null {
   }
 }
 
-export default function App() {
+export default function App({ onPlay }: { onPlay?: () => void } = {}) {
   const initial = useMemo(() => loadSavedState(), []);
 
   const [players, setPlayers] = useState<Player[]>(
@@ -898,6 +898,12 @@ export default function App() {
               New Game
             </button>
 
+            {onPlay && (
+              <button type="button" className="btn btn-play" onClick={onPlay}>
+                Play vs Bots
+              </button>
+            )}
+
             <button
               type="button"
               className={`btn btn-icon sound-btn ${soundJustToggled ? 'just-toggled' : ''}`}
@@ -960,6 +966,7 @@ export default function App() {
 
       {isPhone ? (
         <PhoneView
+          onPlay={onPlay}
           players={players}
           rounds={rounds}
           roundSummaries={roundSummaries}

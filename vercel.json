@@ -1,3 +1,6 @@
 {
-  "rewrites": [{ "source": "/play-vs-bots", "destination": "/index.html" }]
+  "rewrites": [
+    { "source": "/play-vs-bots", "destination": "/index.html" },
+    { "source": "/game-options", "destination": "/index.html" }
+  ]
 }

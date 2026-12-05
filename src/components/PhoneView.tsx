@@ -70,6 +70,8 @@ export interface PhoneViewProps {
   onUnlockBids: (roundIndex: number) => void;
   onPlayerCountChange: (count: number) => void;
   onNewGame: () => void;
+  /** Opens the card game (play vs bots). */
+  onPlay?: () => void;
   onToggleSound: () => void;
   onToggleDark: () => void;
   onSaveResults: () => void;
@@ -177,6 +179,7 @@ export function PhoneView({
   onUnlockBids,
   onPlayerCountChange,
   onNewGame,
+  onPlay,
   onToggleSound,
   onToggleDark,
   onSaveResults,
@@ -907,6 +910,19 @@ export function PhoneView({
               <RotateCcw size={16} />
               New game
             </button>
+
+            {onPlay && (
+              <button
+                type="button"
+                className="ph-btn is-wide ph-btn-play"
+                onClick={() => {
+                  closeSheet();
+                  onPlay();
+                }}
+              >
+                Play vs Bots
+              </button>
+            )}
 
             <p className="ph-version">
               &copy; {new Date().getFullYear()} Bonus Card Game by PJ4

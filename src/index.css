@@ -3484,3 +3484,17 @@ textarea,
   color: var(--text-muted);
   cursor: default;
 }
+
+/* green "Play vs Bots" button next to New Game */
+.btn.btn-play,
+.ph-btn.ph-btn-play {
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  border-color: #15803d;
+  color: #fff;
+}
+.btn.btn-play:hover,
+.ph-btn.ph-btn-play:hover {
+  background: linear-gradient(135deg, #15803d, #166534);
+  border-color: #166534;
+  color: #fff;
+}
