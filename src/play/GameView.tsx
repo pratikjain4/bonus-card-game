@@ -84,6 +84,9 @@ export interface GameViewProps {
 
   /** Group games: lets the host hand a dropped player's seat to a bot. */
   onReplaceWithBot?: (seatIndex: number) => void;
+
+  /** A big-screen viewer: `me` is -1, there is no hand or estimate panel, and the table is drawn larger. */
+  spectator?: boolean;
 }
 
 export function GameView(p: GameViewProps) {
@@ -149,12 +152,12 @@ export function GameView(p: GameViewProps) {
   const seenTricks = useRef({ round: hand.roundIndex, n: hand.tricks.length });
   useEffect(() => {
     const prev = seenTricks.current;
-    if (prev.round === hand.roundIndex && hand.tricks.length > prev.n && hand.tricks[hand.tricks.length - 1].winner === me) playChime();
+    if (prev.round === hand.roundIndex && hand.tricks.length > prev.n && hand.tricks[hand.tricks.length - 1].winner === me && me >= 0) playChime();
     seenTricks.current = { round: hand.roundIndex, n: hand.tricks.length };
   }, [hand.roundIndex, hand.tricks.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const prevStage = useRef(stage);
   useEffect(() => {
-    if (prevStage.current === 'playing' && stage === 'summary' && hand.bids[me] === hand.tricksWon[me]) playChime();
+    if (prevStage.current === 'playing' && stage === 'summary' && me >= 0 && hand.bids[me] === hand.tricksWon[me]) playChime();
     if (prevStage.current !== 'over' && stage === 'over') playSuccess();
     prevStage.current = stage;
   }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -430,7 +433,7 @@ export function GameView(p: GameViewProps) {
   // ---------------------------------------------------------------- derived display values
   const target = tricksInRound(hand.cards);
   const blind = hand.cards === 0;
-  const myHand = hand.hands[me];
+  const myHand = hand.hands[me] ?? []; // a spectator holds nothing
   const bidBlocked = humanBids ? blockedBid(hand, me) : null;
 
   let status = '';
@@ -490,7 +493,7 @@ export function GameView(p: GameViewProps) {
   return (
     // the table is played with the mouse or by touch only: Enter, Space, Tab and the arrow keys do nothing here
     <div
-      className="pg-root"
+      className={`pg-root ${p.spectator ? 'is-spectator' : ''}`}
       onKeyDownCapture={(e) => {
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'Tab' || e.key.startsWith('Arrow')) e.preventDefault();
       }}
@@ -587,6 +590,7 @@ export function GameView(p: GameViewProps) {
                   <PlayingCard
                     key={cardId(slot.card) + (slot.held ? 'h' : 'p')}
                     card={slot.card}
+                    faceDown={p.spectator && slot.held}
                     ref={s.isMe && !slot.held ? glide : undefined}
                     className={`${hand.trump === slot.card.suit && !slot.held ? 'wild-badge' : ''} ${slot.held ? 'held' : s.isMe ? 'is-mine' : 'thrown from-above'} ${isWin && !slot.held && winnerNow === i ? 'is-winner' : ''}`}
                   />
@@ -623,7 +627,8 @@ export function GameView(p: GameViewProps) {
         </div>
       )}
 
-      {/* your hand */}
+      {/* your hand (a spectator has none) */}
+      {!p.spectator && (
       <div className={`pg-hand ${humanPlays ? '' : 'is-wait'}`} ref={handRef} key={`${gameNo}-${hand.roundIndex}`} style={{ ['--n' as string]: Math.max(myHand.length, 2) }}>
         {blind ? (
           myHand.length > 0 && (
@@ -661,6 +666,7 @@ export function GameView(p: GameViewProps) {
           })
         )}
       </div>
+      )}
       {!humanBids && <div className={`pg-status ${humanPlays ? 'is-you' : ''}`}>{status}</div>}
       {stuckOn !== null && p.onReplaceWithBot && (
         <div className="pg-stuck">

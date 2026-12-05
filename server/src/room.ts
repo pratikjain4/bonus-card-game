@@ -4,7 +4,7 @@
 // WebSockets use Cloudflare's "hibernation" API: the object can be swapped out of memory while everybody is idle
 // and is woken by the next message, so a quiet room costs nothing.
 import { DurableObject } from 'cloudflare:workers';
-import { CLOSE, type ClientMsg, type HelloMsg, type ServerMsg } from '../../src/group/protocol';
+import { CLOSE, MAX_SPECTATORS, type ClientMsg, type HelloMsg, type ServerMsg } from '../../src/group/protocol';
 import {
   IDLE_EXPIRY,
   addPerson,
@@ -15,12 +15,15 @@ import {
   schedule,
   step,
   viewFor,
+  viewForSpectator,
   type RoomState,
 } from '../../src/group/roomLogic';
 import type { Env } from './index';
 
 interface Attachment {
   seatId: string;
+  /** A spectator (big screen): watches only, holds no seat. */
+  spectator?: boolean;
 }
 
 const MAX_MESSAGE_BYTES = 2000;
@@ -77,9 +80,10 @@ export class Room extends DurableObject<Env> {
     const att = ws.deserializeAttachment() as Attachment | null;
     if (!att) {
       // not seated yet: the only thing a new connection may do is introduce itself
-      if (msg.t === 'hello') await this.join(ws, String(msg.name ?? ''), String(msg.token ?? ''));
+      if (msg.t === 'hello') await this.join(ws, String(msg.name ?? ''), String(msg.token ?? ''), (msg as HelloMsg).spectator === true);
       return;
     }
+    if (att.spectator) return; // a spectator may only watch
     if (!this.room || msg.t === 'hello') return;
 
     const result = applyAction(this.room, att.seatId, msg, { now: Date.now(), rng: Math.random, online: this.onlineSeats() });
@@ -122,10 +126,21 @@ export class Room extends DurableObject<Env> {
 
   // ------------------------------------------------------------ joining
 
-  private async join(ws: WebSocket, name: string, token: string): Promise<void> {
+  private async join(ws: WebSocket, name: string, token: string, spectator = false): Promise<void> {
     const room = this.room;
     if (!room) {
       ws.close(CLOSE.notFound, 'Room not found');
+      return;
+    }
+    if (spectator) {
+      // watching changes nothing in the game: no seat, no effect on the timers or on when the room expires
+      if (this.spectatorSockets().length >= MAX_SPECTATORS) {
+        ws.close(CLOSE.unavailable, 'Too many screens are already watching this room');
+        return;
+      }
+      ws.serializeAttachment({ seatId: '', spectator: true } satisfies Attachment);
+      this.send(ws, { t: 'welcome', token: '', seatId: '' });
+      this.broadcast();
       return;
     }
     const now = Date.now();
@@ -173,7 +188,7 @@ export class Room extends DurableObject<Env> {
         const now = next.seats.find((s) => s.id === seat.id);
         if (now && now.bot === null) continue;
         for (const ws of this.sockets(seat.id)) {
-          this.send(ws, { t: 'view', view: viewFor(next, seat.id, this.onlineSeats()) });
+          this.send(ws, { t: 'view', view: viewFor(next, seat.id, this.onlineSeats(), this.spectatorSockets().length) });
           ws.close(seat.id === leaverId ? CLOSE.left : CLOSE.kicked, seat.id === leaverId ? 'You left the room' : 'The host removed you');
         }
       }
@@ -227,9 +242,13 @@ export class Room extends DurableObject<Env> {
     const ids = new Set<string>();
     for (const ws of this.sockets()) {
       const att = ws.deserializeAttachment() as Attachment | null;
-      if (att) ids.add(att.seatId);
+      if (att && !att.spectator) ids.add(att.seatId);
     }
     return ids;
+  }
+
+  private spectatorSockets(): WebSocket[] {
+    return this.sockets().filter((ws) => (ws.deserializeAttachment() as Attachment | null)?.spectator === true);
   }
 
   private send(ws: WebSocket, msg: ServerMsg): void {
@@ -245,9 +264,11 @@ export class Room extends DurableObject<Env> {
     const room = this.room;
     if (!room) return;
     const online = this.onlineSeats();
+    const watching = this.spectatorSockets().length;
     for (const ws of this.sockets()) {
       const att = ws.deserializeAttachment() as Attachment | null;
-      if (att) this.send(ws, { t: 'view', view: viewFor(room, att.seatId, online) });
+      if (!att) continue;
+      this.send(ws, { t: 'view', view: att.spectator ? viewForSpectator(room, online, watching) : viewFor(room, att.seatId, online, watching) });
     }
   }
 }

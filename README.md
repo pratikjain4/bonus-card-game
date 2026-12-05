@@ -58,6 +58,7 @@ Friends then open `https://your-game.vercel.app/room/abcde` (the link the lobby 
 - Someone who refreshes the page, or loses signal, gets their seat and cards back automatically. If they have dropped out and the table is waiting for them, the host can let a bot take over; a guest who chooses Leave is replaced by a bot straight away.
 - A round summary moves on by itself after a minute if the host does not press Next.
 - Group bots are Basic or Intermediate (the Expert bot is too heavy for the server).
+- **Big-screen view (spectator):** on the Group Play screen choose **Watch**, type the room code, and the screen shows the table read-only: estimates, tricks, the wildcard, scores and the final results, but never a card held in anybody's hand (not even the blind round's single cards, because the players can see that screen). It takes no seat, needs no name, and can join at any time. The lobby also has a **Big-screen view** button, and the address is `/watch/<code>`. Up to 10 screens can watch one room.
 - A room nobody has played in for 24 hours is deleted automatically, together with everything stored for it. Nothing is stored about players beyond the name they typed.
 - There is no turn timer: a slow player holds up the table (the host can replace a disconnected one).
 

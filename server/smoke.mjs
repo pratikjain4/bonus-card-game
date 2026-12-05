@@ -20,7 +20,7 @@ const until = async (fn, what, ms = 8000) => {
 };
 
 class Client {
-  constructor(code, name, token = '') {
+  constructor(code, name, token = '', spectator = false) {
     this.name = name;
     this.view = null;
     this.errors = [];
@@ -28,7 +28,7 @@ class Client {
     this.token = token;
     this.everSeen = []; // every raw message, to search for leaked cards
     this.ws = new WebSocket(`${WS_BASE}/api/rooms/${code}/ws`);
-    this.ws.onopen = () => this.send({ t: 'hello', name, token });
+    this.ws.onopen = () => this.send({ t: 'hello', name, token, ...(spectator ? { spectator: true } : {}) });
     this.ws.onmessage = (e) => {
       this.everSeen.push(e.data);
       const m = JSON.parse(e.data);
@@ -96,6 +96,27 @@ players.forEach((p, i) => {
 check(!leaked, "no player's messages contain another player's cards");
 check(players.every((p) => players.filter((q) => q !== p).every((q) => !p.everSeen.join('').includes(q.token))), 'tokens are private (nobody receives another token)');
 check(new Set(players.map((p) => p.token)).size === 4, 'each player has their own token');
+
+// --- a spectator (a big screen) watches without a seat and is never shown a hand
+const tv = new Client(code, 'Screen', '', true);
+await until(() => tv.view, 'the spectator gets a view');
+check(tv.view.you === -1 && tv.view.seats.length === 4, 'a spectator has no seat and does not count as a player');
+check(tv.view.stage === 'playing' && tv.view.hand.sizes.every((n) => n === 13), 'it can join a game already in progress and sees how many cards each seat holds');
+check(tv.view.hand.mine.length === 0, 'a spectator is sent no cards in hand');
+{
+  const raw = tv.everSeen.join('');
+  const anyCard = mineBy.some((set) => [...set].some((k) => raw.includes(`"suit":"${k.slice(-1)}","rank":${parseInt(k, 10)}`) || raw.includes(`"rank":${parseInt(k, 10)},"suit":"${k.slice(-1)}"`)));
+  check(!anyCard, "none of the players' cards is sent to the spectator");
+}
+check(tv.token === '' && !players.some((p) => p.everSeen.join('').includes('"spectator"')), 'a spectator gets no token');
+await until(() => players[0].view.watching === 1, 'players are told one screen is watching');
+check(tv.view.watching === 1, 'the spectator is counted as watching');
+const bidsBefore = JSON.stringify(players[0].view.hand.bids);
+tv.send({ t: 'bid', n: 1 });
+tv.send({ t: 'start' });
+tv.send({ t: 'kick', id: players[1].seatId });
+await sleep(300);
+check(JSON.stringify(players[0].view.hand.bids) === bidsBefore && players[0].view.seats.length === 4 && players[0].view.stage === 'playing', 'a spectator cannot act: estimates, starting and removing players are ignored');
 
 // --- everybody estimates (in turn order), then the highest picks a wildcard
 const byId = (id) => players.find((p) => p.seatId === id);
@@ -194,6 +215,8 @@ check(players[0].view.seats.length === 4 && !players[2].closed, 'a guest leaving
 players[0].send({ t: 'leave' });
 await until(() => players[2].closed, 'Cy is sent away');
 check(players[2].closed.code === 4006, 'when the host leaves, everybody else is closed out with 4006');
+await until(() => tv.closed, 'the spectator is closed out too');
+check(tv.closed.code === 4006, 'a spectator is closed out with 4006 when the room is deleted');
 const gone = new Client(code, 'Cy', players[2].token);
 await until(() => gone.closed, 'the deleted room cannot be joined');
 check(gone.closed.code === 4004, 'the deleted room no longer exists (4004)');

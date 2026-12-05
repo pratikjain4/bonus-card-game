@@ -8,6 +8,8 @@ export const MIN_ROOM_PLAYERS = 4;
 export const MAX_ROOM_PLAYERS = 7;
 /** The longest player name, for people and bots alike (everywhere: scoreboard, Play vs Bots, Group Play). */
 export const MAX_NAME_LENGTH = 8;
+/** How many spectators one room accepts at the same time. */
+export const MAX_SPECTATORS = 10;
 
 /** Room codes: 5 lowercase letters, no digits (26^5 ≈ 11.9 million combinations). */
 export const CODE_ALPHABET = 'abcdefghijklmnopqrstuvwxyz';
@@ -75,6 +77,8 @@ export interface RoomView {
   hand: PublicHand | null;
   /** When the round summary moves on by itself (ms since the epoch), or null. */
   autoNextAt: number | null;
+  /** How many big-screen viewers (spectators) are connected. */
+  watching: number;
 }
 
 // ---------------------------------------------------------------- client -> server
@@ -87,6 +91,8 @@ export interface HelloMsg {
   t: 'hello';
   name: string;
   token: string;
+  /** True for a spectator: a read-only connection (no seat) that shows the game on a big screen. */
+  spectator?: boolean;
 }
 
 export type ClientMsg =

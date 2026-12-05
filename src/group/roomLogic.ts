@@ -413,7 +413,7 @@ function publicHand(h: HandState, you: number): PublicHand {
   };
 }
 
-export function viewFor(room: RoomState, seatId: string, online: ReadonlySet<string>): RoomView {
+export function viewFor(room: RoomState, seatId: string, online: ReadonlySet<string>, watching = 0): RoomView {
   const you = room.seats.findIndex((s) => s.id === seatId);
   return {
     code: room.code,
@@ -432,5 +432,16 @@ export function viewFor(room: RoomState, seatId: string, online: ReadonlySet<str
     history: room.history,
     hand: room.hand ? publicHand(room.hand, you) : null,
     autoNextAt: room.stage === 'summary' ? room.due : null,
+    watching,
   };
+}
+
+/**
+ * What a spectator (a big screen) may see: everything on the table, but no cards held in anybody's hand.
+ * Even the blind round's single cards stay hidden, because a screen the players can see would show them their own card.
+ */
+export function viewForSpectator(room: RoomState, online: ReadonlySet<string>, watching = 0): RoomView {
+  const view = viewFor(room, '', online, watching); // no seat: "you" is -1 and nothing is dealt to this viewer
+  if (view.hand) view.hand = { ...view.hand, mine: [], blindCards: view.hand.blindCards ? view.hand.blindCards.map(() => null) : null };
+  return view;
 }

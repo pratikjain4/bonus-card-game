@@ -80,10 +80,12 @@
 }
 
 .gp-tabs { position: relative; display: flex; gap: 4px; padding: 4px; margin: 4px 0 14px; border-radius: 12px; background: var(--bg-surface-subtle); border: 1px solid var(--border-subtle); }
-.gp-tabs::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 6px); border-radius: 9px; background: var(--accent-primary); box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .28s cubic-bezier(.4, 0, .2, 1); }
+.gp-tabs::before { content: ''; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 16px) / 3); border-radius: 9px; background: var(--accent-primary); box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: transform .28s cubic-bezier(.4, 0, .2, 1); }
 .gp-tabs[data-mode='create']::before { transform: translateX(calc(100% + 4px)); }
-.gp-tabs button { position: relative; flex: 1; min-height: 42px; border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); font: inherit; font-weight: 700; cursor: pointer; transition: color .28s; }
+.gp-tabs[data-mode='watch']::before { transform: translateX(calc(200% + 8px)); }
+.gp-tabs button { position: relative; flex: 1; min-width: 0; padding: 0 2px; white-space: nowrap; min-height: 42px; border: 0; border-radius: 9px; background: transparent; color: var(--text-muted); font: inherit; font-weight: 700; cursor: pointer; transition: color .28s; }
 .gp-tabs button.on { color: #fff; }
+.gp-tabs button { font-size: clamp(.74rem, 3.5vw, .95rem); } /* after the font shorthand above, so the labels never wrap */
 @media (prefers-reduced-motion: reduce) { .gp-tabs::before, .gp-tabs button { transition: none; } }
 .gp-home { text-align: left; }
 .gp-home h1 { margin-bottom: 14px; }
@@ -97,3 +99,17 @@
 .gp-home .gp-code-input { letter-spacing: normal; font-family: inherit; font-weight: 500; }
 .gp-countdown { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 18px 0; color: var(--text-secondary); font-weight: 600; }
 .gp-countdown b { display: grid; place-items: center; min-width: 44px; height: 44px; border-radius: 50%; background: var(--accent-primary); color: #fff; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+
+.gp-watching { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 10px 0 0; font-size: .82rem; color: var(--text-muted); font-weight: 600; }
+.gp-bigurl { margin: 6px 0 0; font-weight: 700; color: var(--text-secondary); word-break: break-all; }
+
+/* the spectator view is laid out exactly like the normal table */
+/* on the big screen nobody is "you": whoever is to act gets the yellow glow */
+.pg-root.is-spectator .pg-seat.is-active .pg-seat-card { border-color: #f59e0b; background: rgba(255, 255, 255, .85); box-shadow: 0 0 0 3px rgba(245, 158, 11, .3), 0 0 20px rgba(245, 158, 11, .45); }
+.gp-panels { display: grid; }
+.gp-panel { grid-area: 1 / 1; min-width: 0; visibility: hidden; display: flex; flex-direction: column; }
+.gp-home .gp-panel .gp-stack { margin-top: auto; padding-top: 14px; }
+.gp-panel.on { visibility: visible; }
+.gp-home .gp-panel .pg-hint { margin-top: 12px; }
+/* spectators have no hand under the table, so give the status line room to breathe */
+.pg-root.is-spectator .pg-status { margin: 18px 0 14px; }

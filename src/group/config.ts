@@ -28,3 +28,6 @@ export async function createRoomOnServer(): Promise<string> {
 
 /** The page address that brings a friend straight into a room. */
 export const inviteLink = (code: string) => `${window.location.origin}/room/${code}`;
+
+/** The page address of the read-only big-screen view of a room. */
+export const watchLink = (code: string) => `${window.location.origin}/watch/${code}`;

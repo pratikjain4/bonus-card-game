@@ -31,9 +31,10 @@ export interface RoomClient {
 
 /**
  * Keeps a WebSocket to a room open. Pass `name = null` to wait (e.g. while the person is still typing their name).
+ * With `spectator` the connection only watches (a big screen): it takes no seat and never touches this browser's seat token.
  * It reconnects by itself after a dropped connection, and takes the same seat back using the token the server gave.
  */
-export function useRoom(code: string, name: string | null): RoomClient {
+export function useRoom(code: string, name: string | null, spectator = false): RoomClient {
   const [status, setStatus] = useState<RoomStatus>('connecting');
   const [view, setView] = useState<RoomView | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -69,7 +70,7 @@ export function useRoom(code: string, name: string | null): RoomClient {
         opened = true;
         window.clearTimeout(hang);
         lastHeard = Date.now();
-        const hello: HelloMsg = { t: 'hello', name, token: localStorage.getItem(tokenKey(code)) ?? '' };
+        const hello: HelloMsg = { t: 'hello', name, token: spectator ? '' : (localStorage.getItem(tokenKey(code)) ?? ''), ...(spectator ? { spectator: true } : {}) };
         ws.send(JSON.stringify(hello));
       };
 
@@ -83,7 +84,7 @@ export function useRoom(code: string, name: string | null): RoomClient {
           return;
         }
         if (msg.t === 'welcome') {
-          localStorage.setItem(tokenKey(code), msg.token);
+          if (!spectator) localStorage.setItem(tokenKey(code), msg.token);
         } else if (msg.t === 'view') {
           attempt = 0;
           seenView = true;
@@ -110,7 +111,7 @@ export function useRoom(code: string, name: string | null): RoomClient {
         const fatal = Object.values(CLOSE).includes(e.code as never);
         if (fatal) {
           // the room is gone, or this browser's seat is: the saved token is no use any more
-          localStorage.removeItem(tokenKey(code));
+          if (!spectator) localStorage.removeItem(tokenKey(code));
           stopped = true;
           window.clearInterval(watchdog);
           setEnded({ code: e.code, reason: e.reason });
@@ -165,7 +166,7 @@ export function useRoom(code: string, name: string | null): RoomClient {
       wsRef.current?.close();
       wsRef.current = null;
     };
-  }, [code, name]);
+  }, [code, name, spectator]);
 
   const send = useCallback((msg: ClientMsg) => {
     const ws = wsRef.current;
@@ -178,11 +179,12 @@ export function useRoom(code: string, name: string | null): RoomClient {
   }, []);
 
   const leave = useCallback(() => {
+    if (spectator) return; // a spectator has no seat to give up (and must not touch this browser's own seat token)
     leavingRef.current = true;
     const ws = wsRef.current;
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'leave' } satisfies ClientMsg));
     localStorage.removeItem(tokenKey(code));
-  }, [code]);
+  }, [code, spectator]);
 
   return { status, view, notice, ended, send, leave };
 }

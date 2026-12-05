@@ -14,6 +14,7 @@ import {
   sanitizeName,
   step,
   viewFor,
+  viewForSpectator,
   type RoomState,
 } from './roomLogic';
 
@@ -167,6 +168,23 @@ describe('what each player may see', () => {
       expect(view.hand!.sizes).toEqual(h.hands.map((x) => x.length));
       expect(json).not.toContain('token');
     }
+  });
+
+  it('shows a spectator the table but never a card held in a hand, not even in the blind round', () => {
+    const view = viewForSpectator(started, NOBODY, 2);
+    expect(view.you).toBe(-1);
+    expect(view.watching).toBe(2);
+    expect(view.hand!.mine).toEqual([]);
+    expect(view.hand!.sizes).toEqual(started.hand!.hands.map((h) => h.length));
+    const handCards = started.hand!.hands.flat();
+    const json = JSON.stringify(view);
+    for (const c of handCards) expect(json).not.toContain(`"suit":"${c.suit}","rank":${c.rank}`);
+    const blind = { ...started, hand: { ...started.hand!, roundIndex: 13, cards: 0, hands: [[{ suit: 'S' as const, rank: 14 }], [{ suit: 'H' as const, rank: 9 }], [{ suit: 'C' as const, rank: 3 }], [{ suit: 'D' as const, rank: 5 }]] } };
+    const bv = viewForSpectator(blind, NOBODY);
+    expect(bv.hand!.blindCards).toEqual([null, null, null, null]);
+    expect(JSON.stringify(bv)).not.toContain('"rank":14');
+    const hydrated = hydrateHand(bv.hand!, bv.you);
+    expect(hydrated.hands.map((h) => h.length)).toEqual([1, 1, 1, 1]); // face-down placeholders: who still holds a card
   });
 
   it('rebuilds a playable hand on the receiving side', () => {

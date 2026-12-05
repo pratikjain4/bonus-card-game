@@ -15,7 +15,8 @@ export function hydrateHand(h: PublicHand, you: number): HandState {
   const hands: Card[][] = h.sizes.map((size, i) => {
     if (i === you) return h.blindCards ? hidden(size) : h.mine;
     const seen = h.blindCards?.[i];
-    if (h.blindCards) return seen && size > 0 ? [seen] : [];
+    // (a spectator is not shown the blind cards either: it gets face-down placeholders, so the table can show who still holds one)
+    if (h.blindCards) return seen && size > 0 ? [seen] : you < 0 ? hidden(size) : [];
     return hidden(size);
   });
   return {
