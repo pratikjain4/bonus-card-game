@@ -7,6 +7,7 @@ import {
   getDealerIndexForRound,
   getMedalTier,
   getPlayerStats,
+  calculateRoundScore,
   isExactEstimateHit,
   recolorPlayers,
   type Player,
@@ -231,8 +232,11 @@ export function PlayGame({
         });
       } else if (!seats[hand.turn]?.isHuman) {
         const who = hand.turn;
-        // a bot "thinks" for a random 1 – 4 s before playing, like a real person (no thinking needed with only one legal card)
-        const think = legalCards(hand, who).length > 1 ? 1000 + Math.random() * 3000 : 1000;
+        // a bot "thinks" for a random 1 – 4 s with a full hand, like a real person; the fewer cards it holds the quicker it decides
+        // (down to roughly half a second at the end of the round). No thinking needed with only one legal card.
+        const frac = hand.hands[who].length / Math.max(1, tricksInRound(hand.cards));
+        const lo = 500 + 500 * frac;
+        const think = legalCards(hand, who).length > 1 ? lo + Math.random() * (500 + 2500 * frac) : Math.min(1000, lo);
         later(think, () =>
           setHand((h) =>
             h && h.phase === 'playing' && h.turn === who && !isTrickComplete(h) ? playCard(h, who, botCard(h, who, botLevel)) : h,
@@ -562,6 +566,7 @@ export function PlayGame({
               value={setup.name}
               maxLength={14}
               placeholder="You"
+              onFocus={(e) => { const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
               onChange={(e) => setSetup({ ...setup, name: e.target.value })}
             />
           </label>
@@ -867,21 +872,23 @@ export function PlayGame({
       {/* round summary */}
       {stage === 'summary' && (
         <div className="pg-modal" role="dialog" aria-modal="true">
-          <div className="pg-modal-card">
+          <div className="pg-modal-card pg-sum-card">
             <h2>Round {hand.roundIndex + 1} complete</h2>
             <table className="pg-sum">
               <thead>
-                <tr><th>Player</th><th>Estimate</th><th>Actual</th><th>BONUS</th><th>Total</th></tr>
+                <tr><th>Player</th><th>Estimate</th><th>Actual</th><th>BONUS</th><th>Round Total</th><th>Grand Total</th></tr>
               </thead>
               <tbody>
                 {seats.map((s, i) => {
                   const exact = isExactEstimateHit(hand.bids[i], hand.tricksWon[i]);
+                  const roundTotal = calculateRoundScore(hand.bids[i], hand.tricksWon[i]) ?? 0;
                   return (
                     <tr key={s.id} className={exact ? 'hit' : ''} style={{ ['--d' as string]: `${i * 90}ms` }}>
                       <td><span className="pg-dot" style={{ background: s.color }} /> {s.isHuman ? 'You' : s.name}</td>
                       <td>{hand.bids[i]}</td>
                       <td>{hand.tricksWon[i]}</td>
                       <td className="pts">{exact ? '+10' : '0'}</td>
+                      <td>{roundTotal}</td>
                       <td><b>{stats[s.id]?.total ?? 0}</b></td>
                     </tr>
                   );
@@ -889,7 +896,7 @@ export function PlayGame({
               </tbody>
             </table>
             <button className="pg-btn primary" autoFocus onClick={nextRound}>
-              {lastRound ? 'See final results' : 'Next round'}
+              {lastRound ? 'See final results' : 'Next Round'}
             </button>
           </div>
         </div>

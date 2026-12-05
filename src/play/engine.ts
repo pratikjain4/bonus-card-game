@@ -260,20 +260,20 @@ const needsMore = (state: HandState, player: number) => (state.bids[player] ?? 0
 
 // ---- basic: simple rules of thumb, sloppy, and sometimes just random
 function basicBid(state: HandState, player: number): number {
-  if (state.cards === 0) {
-    const p = blindWinChance(state, player);
-    return nearestLegal(state, player, Math.random() < 0.35 ? (p >= 0.5 ? 0 : 1) : p >= 0.5 ? 1 : 0);
-  }
-  const noisy = roughExpected(state, player) + (Math.random() * 2 - 1) * 2;
+  // a beginner: guesses, barely looks at the hand
+  if (state.cards === 0) return nearestLegal(state, player, Math.random() < 0.5 ? 0 : 1);
+  const total = tricksInRound(state.cards);
+  if (Math.random() < 0.45) return nearestLegal(state, player, Math.floor(Math.random() * (Math.min(total, Math.ceil(total / 2) + 1) + 1)));
+  const noisy = roughExpected(state, player) + (Math.random() * 2 - 1) * 3;
   return nearestLegal(state, player, Math.max(0, Math.round(noisy)));
 }
 
 function basicCard(state: HandState, player: number): Card {
   const legal = legalCards(state, player);
   if (legal.length === 1) return legal[0];
-  if (Math.random() < 0.4) return pick(legal);
+  if (Math.random() < 0.8) return pick(legal); // mostly just plays something
   const sorted = legal.slice().sort((a, b) => a.rank - b.rank);
-  return needsMore(state, player) ? sorted[sorted.length - 1] : sorted[0]; // high card to win, low card to dodge
+  return needsMore(state, player) ? sorted[sorted.length - 1] : sorted[0];
 }
 
 // ---- intermediate: sensible estimate and "cheapest winner / highest loser" play

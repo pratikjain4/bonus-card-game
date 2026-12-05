@@ -413,3 +413,33 @@ a.brand-link { color: inherit; text-decoration: none; cursor: pointer; }
 .pg-sc-status { font-size: .68rem; font-weight: 700; color: var(--text-muted); white-space: nowrap; }
 .pg-sc-status.is-live { color: #b45309; }
 @media (max-width: 640px) { .pg-sc-rcell { flex-direction: column; align-items: flex-start; gap: 2px; } .pg-sc-status { font-size: .56rem; line-height: 1.1; } }
+
+/* round-complete popup: wide enough for Round Total and Grand Total to stay on one line */
+.pg-sum-card { width: min(100%, 620px); }
+.pg-sum th { white-space: nowrap; }
+@media (max-width: 640px) {
+  .pg-modal:has(.pg-sum-card) { padding: 8px; }
+  .pg-sum-card { padding: 14px 8px; }
+  .pg-sum th { font-size: .56rem; letter-spacing: -.01em; }
+  .pg-sum th, .pg-sum td { padding: 6px 2px; font-size: .8rem; }
+}
+
+/* round-complete popup: divider under the title, a little more room above the button */
+.pg-sum-card h2 { padding-bottom: 12px; margin-bottom: 14px; border-bottom: 1px solid var(--border-subtle); }
+.pg-sum-card .pg-sum { margin-bottom: 44px; }
+@media (max-width: 640px) {
+  .pg-sum { table-layout: fixed; }
+  .pg-sum th:first-child, .pg-sum td:first-child { width: 20%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pg-sum th { font-size: .47rem; letter-spacing: -.03em; padding-left: 0; padding-right: 0; }
+  .pg-sum td:first-child .pg-dot { margin-right: 2px; }
+}
+@media (max-width: 640px) {
+  .pg-sum th:nth-child(2) { width: 15%; } .pg-sum th:nth-child(3) { width: 12%; } .pg-sum th:nth-child(4) { width: 11%; }
+  .pg-sum th:nth-child(5), .pg-sum th:nth-child(6) { width: 21%; }
+}
+@media (max-width: 640px) {
+  .pg-sum th:first-child, .pg-sum td:first-child { width: 18%; }
+  .pg-sum th:nth-child(2) { width: 14%; } .pg-sum th:nth-child(3) { width: 11%; } .pg-sum th:nth-child(4) { width: 10%; }
+  .pg-sum th:nth-child(5), .pg-sum th:nth-child(6) { width: 23.5%; }
+  .pg-sum th { font-size: .45rem; }
+}
