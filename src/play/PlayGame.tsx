@@ -465,6 +465,47 @@ export function PlayGame({
     });
   }, [gatherTo, sweeping]);
 
+  // phones: the hand overlaps. Cards you can play get more room; the greyed-out ones squeeze together to make it
+  const [viewW, setViewW] = useState(() => window.innerWidth);
+  useEffect(() => {
+    const onResize = () => setViewW(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  useLayoutEffect(() => {
+    const el = handRef.current;
+    if (!el) return;
+    const btns = Array.from(el.querySelectorAll<HTMLElement>('.pc-btn'));
+    btns.forEach((b) => (b.style.marginLeft = ''));
+    if (viewW > 640 || btns.length < 2 || btns.some((b) => b.classList.contains('blind'))) return;
+    const cs = getComputedStyle(el);
+    const width = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const cw = btns[0].offsetWidth;
+    if (!cw) return;
+    const playable = btns.map((b) => b.classList.contains('playable'));
+    const n = btns.length;
+    const room = width - cw;
+    const even = Math.min(cw + 6, room / (n - 1)); // the spacing the hand always had
+    const strips: number[] = Array(n - 1).fill(even);
+    const pCount = playable.slice(0, -1).filter(Boolean).length;
+    const dCount = n - 1 - pCount;
+    if (pCount > 0 && dCount > 0) {
+      // a playable card sits on top of the card after it; if that one is greyed out, the playable card gets its full width so the
+      // greyed-out card starts right after it and stays visible. The greyed-out cards squeeze together to pay for it.
+      const dMin = 15;
+      const wanted = playable.slice(0, -1).map((isP, i) => (isP ? (playable[i + 1] ? even : cw) : 0));
+      const wantedSum = wanted.reduce((x, y) => x + y, 0);
+      const avail = room - dCount * dMin;
+      const f = wantedSum > avail ? Math.max(0.35, avail / wantedSum) : 1;
+      const used = wantedSum * f;
+      const sd = Math.min(even, dMin + Math.max(0, avail - used) / dCount);
+      playable.slice(0, -1).forEach((isP, i) => (strips[i] = isP ? wanted[i] * f : sd));
+    }
+    btns.forEach((b, i) => {
+      if (i > 0) b.style.marginLeft = `${strips[i - 1] - cw}px`;
+    });
+  });
+
   // when a card leaves your hand, the others slide over to close the gap (FLIP on layout position)
   const handRef = useRef<HTMLDivElement>(null);
   const prevPos = useRef<{ round: number; pos: Map<string, number> }>({ round: -1, pos: new Map() });
@@ -474,7 +515,7 @@ export function PlayGame({
     const pos = new Map<string, number>();
     el?.querySelectorAll<HTMLElement>('.pc-btn[data-cid]').forEach((b) => pos.set(b.dataset.cid!, b.offsetLeft));
     const prev = prevPos.current;
-    if (el && prev.round === round && pos.size < prev.pos.size) {
+    if (el && prev.round === round && pos.size <= prev.pos.size) {
       el.querySelectorAll<HTMLElement>('.pc-btn[data-cid]').forEach((b) => {
         const was = prev.pos.get(b.dataset.cid!);
         const dx = was === undefined ? 0 : was - b.offsetLeft;

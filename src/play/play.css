@@ -399,3 +399,8 @@ a.brand-link { color: inherit; text-decoration: none; cursor: pointer; }
   content: '★'; position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; display: grid; place-items: center;
   font-size: 11px; line-height: 1; color: #fff; background: #2563eb; border-radius: 50%; box-shadow: 0 1px 4px rgba(0, 0, 0, .35);
 }
+/* phones: hand cards overlap, so the wildcard badge sits inside the card at the bottom-left, where it stays visible */
+@media (max-width: 640px) {
+  .pc-btn.is-wild .pc::after,
+  .pc.wild-badge::after { top: auto; right: auto; left: 4px; bottom: 3px; width: auto; height: auto; font-size: 15px; color: #2563eb; background: none; border-radius: 0; box-shadow: none; }
+}
