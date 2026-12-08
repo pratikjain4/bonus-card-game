@@ -45,7 +45,7 @@ export interface ConfirmText {
 }
 
 export interface GameViewProps {
-  /** Group games: when (ms since the epoch, on this device's clock) a random move is made for the person whose turn it is; the last 10 s are counted down. */
+  /** Group games: when (ms since the epoch, on this device's clock) a random legal card is played for the person whose turn it is; the last 10 s are counted down. */
   turnDeadline?: number | null;
   seats: Seat[];
   /** Index of the person looking at the screen. */

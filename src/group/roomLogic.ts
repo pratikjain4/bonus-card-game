@@ -76,7 +76,7 @@ export const TRICK_SHOW = 3350;
 /** The app announces the wildcard for ~3 s before the first card of a round may be played. */
 export const FIRST_PLAY_EXTRA = 3000;
 export const ROUND_DONE = 700;
-/** A real player who has not estimated / picked the wildcard / played a card this long after it became their turn gets a random legal move made for them. */
+/** A real player who has not played a card this long after it became their turn gets a random legal card played for them (estimates and the wildcard choice always wait for the person). */
 export const HUMAN_TURN_LIMIT = 30_000;
 /** The app shows the countdown only for the last part of that time. */
 export const COUNTDOWN_SHOWN = 10_000;
@@ -349,9 +349,9 @@ export function nextDelay(room: RoomState, rng: Rng): number | null {
   switch (h.phase) {
     case 'bidding':
       // the round banner plays first on every screen, so the first estimate of a round waits for it
-      return (isBotSeat(room, h.turn) ? BID_THINK : HUMAN_TURN_LIMIT) + (h.bids.every((b) => b === null) ? ROUND_INTRO : 0);
+      return isBotSeat(room, h.turn) ? BID_THINK + (h.bids.every((b) => b === null) ? ROUND_INTRO : 0) : null;
     case 'wildcard':
-      return isBotSeat(room, h.turn) ? WILD_THINK : HUMAN_TURN_LIMIT;
+      return isBotSeat(room, h.turn) ? WILD_THINK : null;
     case 'playing': {
       if (isTrickComplete(h)) return TRICK_SHOW;
       const opening = h.tricks.length === 0 && h.trick.length === 0;
@@ -383,17 +383,15 @@ export function step(room: RoomState, ctx: Pick<Ctx, 'now' | 'rng'>): RoomState 
     switch (h.phase) {
       case 'bidding':
         if (isBotSeat(room, who)) next = { ...room, hand: placeBid(h, who, safely(() => botBid(h, who, level), () => legalBids(h, who)[0])) };
-        else next = { ...room, hand: placeBid(h, who, randomOf(legalBids(h, who), ctx.rng)) }; // a person ran out of time
         break;
       case 'wildcard':
         if (isBotSeat(room, who)) next = { ...room, hand: chooseWildcard(h, who, safely(() => botWildcard(h, who, level), () => SUITS[0])) };
-        else next = { ...room, hand: chooseWildcard(h, who, randomOf(SUITS, ctx.rng)) };
         break;
       case 'playing':
         if (isTrickComplete(h)) next = { ...room, hand: resolveTrick(h) };
         else if (isBotSeat(room, who))
           next = { ...room, hand: playCard(h, who, safely(() => botCard(h, who, level), () => legalCards(h, who)[0])) };
-        else next = { ...room, hand: playCard(h, who, randomOf(legalCards(h, who), ctx.rng)) };
+        else next = { ...room, hand: playCard(h, who, randomOf(legalCards(h, who), ctx.rng)) }; // a person ran out of time: a random legal card
         break;
       case 'done':
         next = {
@@ -440,12 +438,11 @@ function publicHand(h: HandState, you: number): PublicHand {
   };
 }
 
-/** How long (ms) until a real player's turn is played for them, or null when it is nobody's turn / a bot's turn. */
+/** How long (ms) until a real player's card is played for them, or null when no person is to play a card. */
 function personsTurnEndsIn(room: RoomState, now: number): number | null {
   const h = room.hand;
   if (room.stage !== 'playing' || !h || room.due === null) return null;
-  const waiting = h.phase === 'bidding' || h.phase === 'wildcard' || (h.phase === 'playing' && !isTrickComplete(h));
-  if (!waiting || isBotSeat(room, h.turn)) return null;
+  if (h.phase !== 'playing' || isTrickComplete(h) || isBotSeat(room, h.turn)) return null;
   return Math.max(0, room.due - now);
 }
 

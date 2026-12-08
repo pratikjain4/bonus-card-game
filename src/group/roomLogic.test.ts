@@ -85,32 +85,31 @@ function playToTheEnd(start: RoomState, rng = seeded(3)): RoomState {
 }
 
 describe('a person who runs out of time', () => {
-  // four people, nobody ever answers: whenever the timer runs out the room makes a random LEGAL move for them
-  it('gets a 30 s limit on every turn, a random legal move, and the view says how long is left', () => {
+  // four people, nobody ever answers: estimates and the wildcard wait for the person, only a card is played for them
+  it('has estimates and the wildcard wait forever, but gets a 30 s limit on a card, a random legal one', () => {
     const lobby = lobbyWith(['Ann', 'Bo', 'Cy', 'Di']);
     let room = must(applyAction(lobby, lobby.hostId, { t: 'start' }, ctxAt(1)));
     const rng = seeded(5);
-    let moves = 0;
-    let t = 1000;
-    const seen = { bid: 0, wild: 0, play: 0 };
-    while (room.stage === 'playing' && moves < 600) {
+    const h0 = room.hand as HandState;
+    const first = room.seats[h0.turn];
+    expect(first.bot).toBe(null);
+    expect(nextDelay(room, rng)).toBe(null); // someone has to estimate: no timer
+    expect(viewFor({ ...room, due: 99999 }, first.id, NOBODY, 0, 1000).turnLeftMs).toBe(null);
+    // everyone estimates and the wildcard is picked by the people themselves
+    while ((room.hand as HandState).phase !== 'playing') {
       const h = room.hand as HandState;
-      const delay = nextDelay(room, rng) as number;
-      const waitingOnPerson = !(h.phase === 'playing' && h.trick.length === room.seats.length) && h.phase !== 'done' && room.seats[h.turn].bot === null;
-      if (waitingOnPerson) {
-        expect(delay).toBeGreaterThanOrEqual(HUMAN_TURN_LIMIT);
-        const scheduled = { ...room, due: t + delay };
-        expect(viewFor(scheduled, scheduled.seats[h.turn].id, NOBODY, 0, t).turnLeftMs).toBe(delay);
-        seen[h.phase === 'bidding' ? 'bid' : h.phase === 'wildcard' ? 'wild' : 'play']++;
-      }
-      t += delay;
-      room = step(room, { now: t, rng });
-      moves++;
+      const move = personMove(room, room.seats[h.turn].id);
+      room = must(applyAction(room, room.seats[h.turn].id, move!, ctxAt(2, rng)));
     }
-    expect(room.stage === 'over' || room.stage === 'summary').toBe(true);
-    expect(seen.bid).toBeGreaterThan(0);
-    expect(seen.wild).toBeGreaterThan(0);
-    expect(seen.play).toBeGreaterThan(0);
+    const h = room.hand as HandState;
+    const delay = nextDelay(room, rng) as number;
+    expect(delay).toBeGreaterThanOrEqual(HUMAN_TURN_LIMIT);
+    const scheduled = { ...room, due: 5000 + delay };
+    expect(viewFor(scheduled, scheduled.seats[h.turn].id, NOBODY, 0, 5000).turnLeftMs).toBe(delay);
+    const before = h.hands[h.turn].length;
+    const after = step(room, { now: 5000 + delay, rng }).hand as HandState;
+    expect(after.hands[h.turn].length).toBe(before - 1); // one card was played for them
+    expect(legalCards(h, h.turn).some((c) => c === h.hands[h.turn].find((x) => !after.hands[h.turn].includes(x)))).toBe(true);
   });
 
   it('shows no countdown on a bot turn or between tricks', () => {
