@@ -27,6 +27,7 @@
   max-width: 480px !important; margin-top: 7vh; text-align: center; background: var(--bg-surface);
   border: 1px solid var(--border-subtle); border-radius: 18px; padding: 28px 22px; box-shadow: var(--shadow-lg);
 }
+@media (max-width: 640px) { .pg-setup { margin-top: 4px; padding-top: 22px; } } /* no wasted space above the card on a phone */
 .pg-setup h1 { margin: 6px 0 8px; font-size: 1.7rem; }
 .pg-setup-suits { font-size: 2rem; letter-spacing: .3em; }
 .pg-setup-suits span { display: inline-block; animation: pgBob 2.4s ease-in-out infinite; }
