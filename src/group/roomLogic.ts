@@ -5,7 +5,7 @@
 // The server is the only place where the deck is dealt and moves are checked, so nobody can see another
 // player's hand or play a card they are not allowed to.
 import { getDealerIndexForRound, nextFreeColor, PLAYER_COLORS } from '../game/bonusRules';
-import { pickDemoNames } from '../game/demoNames';
+import { pickBotNames } from '../game/demoNames';
 import { SUITS, type Card } from '../play/cards';
 import {
   botBid,
@@ -207,7 +207,7 @@ export function applyAction(room: RoomState, seatId: string, msg: ClientMsg, ctx
       if (room.seats.length >= MAX_ROOM_PLAYERS) return fail('This room is full.');
       if (!GROUP_BOT_LEVELS.includes(msg.level)) return fail('That bot level is not available in group games.');
       const used = new Set(room.seats.map((s) => s.name.toLowerCase()));
-      const name = pickDemoNames(100).find((x) => !used.has(x.toLowerCase())) ?? 'Bot';
+      const name = pickBotNames(100).find((x) => !used.has(x.toLowerCase())) ?? 'Bot';
       const seat: RoomSeat = { id: `p${room.seatSeq}`, name, color: freeColor(room), bot: msg.level, token: '' };
       return touch({ ...room, seats: [...room.seats, seat], seatSeq: room.seatSeq + 1 });
     }

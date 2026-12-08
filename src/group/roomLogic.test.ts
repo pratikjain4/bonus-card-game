@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createDeck, sameCard } from '../play/cards';
 import { legalBids, legalCards, roundCardCounts, type HandState } from '../play/engine';
 import { hydrateHand } from './hydrate';
-import { DEMO_NAMES } from '../game/demoNames';
+import { BOT_NAMES, DEMO_NAMES } from '../game/demoNames';
 import { CODE_ALPHABET, isRoomCode, normalizeRoomCode, type ClientMsg } from './protocol';
 import {
   addPerson,
@@ -86,6 +86,8 @@ function playToTheEnd(start: RoomState, rng = seeded(3)): RoomState {
 describe('player names', () => {
   it('never offers a bot name longer than 8 characters, and shortens duplicates to fit', () => {
     expect(DEMO_NAMES.filter((n) => n.length > 8)).toEqual([]);
+    expect(BOT_NAMES.length).toBeGreaterThan(40);
+    expect(BOT_NAMES.filter((n) => n.length > 5)).toEqual([]);
     let room = createRoom('abcde', 0);
     for (const i of [0, 1, 2]) room = (addPerson(room, 'Abcdefghij', `t${i}`, 0) as { room: RoomState }).room;
     expect(room.seats.every((s) => s.name.length <= 8)).toBe(true);

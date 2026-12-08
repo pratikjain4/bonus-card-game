@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getDealerIndexForRound, PLAYER_COLORS, recolorPlayers } from '../game/bonusRules';
 import { ColorPicker } from './ColorPicker';
-import { pickDemoNames } from '../game/demoNames';
+import { pickBotNames } from '../game/demoNames';
 import { setSoundEnabled } from '../game/sound';
 import { SuitIcon } from './SuitIcon';
 import type { Card, Suit } from './cards';
@@ -110,7 +110,7 @@ export function PlayGame({
     localStorage.setItem('bonus-play-name', setup.name.trim());
     setBotLevel(setup.level);
     setShort(setup.short);
-    const names = pickDemoNames(count + 2).filter((x) => x !== humanName).slice(0, count - 1);
+    const names = pickBotNames(count + 2).filter((x) => x !== humanName).slice(0, count - 1);
     // everyone gets a spread-out colour; you get the one you picked, and a bot that had it takes your auto colour instead
     const colored = recolorPlayers(Array.from({ length: count }, (_, i) => ({ id: `s${i}`, name: '' })));
     const clash = colored.findIndex((p, i) => i !== HUMAN && p.color === setup.color);

@@ -27,12 +27,18 @@ const WESTERN_NAMES = [
 
 export const DEMO_NAMES = [...INDIAN_NAMES, ...WESTERN_NAMES];
 
-/** Picks `count` distinct random names. */
-export function pickDemoNames(count: number): string[] {
-  const pool = [...DEMO_NAMES];
+/** Names for computer players: short ones only (5 letters at most), so they fit the player boxes on a phone. */
+export const BOT_NAMES = DEMO_NAMES.filter((n) => n.length <= 5);
+
+/** Picks `count` distinct random names (from `from`, the whole pool unless told otherwise). */
+export function pickDemoNames(count: number, from: readonly string[] = DEMO_NAMES): string[] {
+  const pool = [...from];
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
   return pool.slice(0, count);
 }
+
+/** Picks `count` distinct random bot names. */
+export const pickBotNames = (count: number): string[] => pickDemoNames(count, BOT_NAMES);
