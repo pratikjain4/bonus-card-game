@@ -8,6 +8,7 @@ import { setSoundEnabled } from '../game/sound';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { ColorPicker } from '../play/ColorPicker';
 import { HowToPlay } from '../play/HowToPlay';
+import { HowItWorks, hasSeenHowItWorks } from '../play/HowItWorks';
 import { GameView } from '../play/GameView';
 import { SuitIcon } from '../play/SuitIcon';
 import { PlayFooter, Topbar } from '../play/Topbar';
@@ -542,6 +543,8 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
   const host = view.seats.find((s) => s.isHost);
   const count = view.seats.length;
   const enough = count >= MIN_ROOM_PLAYERS;
+  // a new player sees the one-screen "how it works" once, over the waiting room
+  const [intro, setIntro] = useState(() => !hasSeenHowItWorks());
   // a small notice at the top for 2 s whenever another person joins the waiting room
   const knownSeats = useRef(new Set(view.seats.map((x) => x.id)));
   const [joined, setJoined] = useState<{ key: number; text: string }[]>([]);
@@ -676,6 +679,7 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
         <HowToPlay />
       </div>
       <PlayFooter note="Group games need an internet connection" />
+      {intro && <HowItWorks onDone={() => setIntro(false)} />}
       <ConfirmModal
         open={confirmLeave !== null}
         title={HOST_LEAVE_CONFIRM.title}

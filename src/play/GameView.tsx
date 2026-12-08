@@ -15,7 +15,7 @@ import {
   type Player,
   type RoundData,
 } from '../game/bonusRules';
-import { playChime, playSuccess, playTick, playYourTurn } from '../game/sound';
+import { buzz, playCardFlip, playChime, playSuccess, playTick, playWildWin, playYourTurn } from '../game/sound';
 import { SuitIcon } from './SuitIcon';
 import { cardId, cardName, isRedSuit, sameCard, SUIT_NAME, SUITS, type Card, type Suit } from './cards';
 import {
@@ -165,6 +165,21 @@ export function GameView(p: GameViewProps) {
       window.setTimeout(() => setSweeping(winnerNow), 2600 * SPEED),
     ];
     return () => ids.forEach((id) => window.clearTimeout(id));
+  }, [trickKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a soft flip sound whenever a card is turned over on the table (anyone's), and a special sound when a wildcard wins the trick
+  const playsSoFar = hand.tricks.length * seats.length + hand.trick.length;
+  const seenPlays = useRef({ round: hand.roundIndex, n: playsSoFar });
+  useEffect(() => {
+    const prev = seenPlays.current;
+    if (prev.round === hand.roundIndex && playsSoFar > prev.n && stage === 'playing') playCardFlip();
+    seenPlays.current = { round: hand.roundIndex, n: playsSoFar };
+  }, [hand.roundIndex, playsSoFar]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!trickKey || !hand.trump || winnerNow === null) return;
+    const led = hand.trick[0].card.suit;
+    const winCard = hand.trick.find((t) => t.player === winnerNow)?.card;
+    if (winCard && winCard.suit === hand.trump && led !== hand.trump) playWildWin();
   }, [trickKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a chime when you win a trick, and when you hit your estimate at the end of a round
@@ -332,7 +347,7 @@ export function GameView(p: GameViewProps) {
       : null;
   useEffect(() => {
     if (!myTurnKey) return;
-    const first = window.setTimeout(playYourTurn, 350); // a short beat after the screen settles: it is your turn now
+    const first = window.setTimeout(() => { playYourTurn(); buzz(); }, 350); // a short beat after the screen settles: it is your turn now
     const ids = [8000, 9000, 10000, 15000, 16000, 17000].map((ms) => window.setTimeout(playTick, ms));
     return () => {
       window.clearTimeout(first);

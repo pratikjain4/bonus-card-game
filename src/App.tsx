@@ -350,11 +350,12 @@ export default function App({ onExit, active = true }: { onExit?: () => void; /*
   const [demoRunning, setDemoRunning] = useState(false);
 
   // Hidden admin mode: typing "adminmode" while the scoreboard is on screen reveals the Demo/Finish buttons.
+  // It only exists when the site is opened on this computer (localhost): on the live site typing it does nothing.
   // It listens only on the scoreboard (not on the home page, play modes or Group Play), and it switches off again when you leave it.
   // Intentionally not persisted, so it resets on every refresh / new open.
   const [adminMode, setAdminMode] = useState(false);
   useEffect(() => {
-    if (!active) {
+    if (!active || !['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) {
       setAdminMode(false);
       return;
     }

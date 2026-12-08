@@ -138,6 +138,59 @@ export function playTick() {
   tone(audio, 1000, t, 0.07, 'triangle', 0.07);
 }
 
+/** A burst of filtered noise (the "air" of a card flipping or a whoosh); the filter frequency can sweep. */
+function noise(audio: AudioContext, start: number, duration: number, fromHz: number, toHz: number, peak: number) {
+  const length = Math.max(1, Math.floor(audio.sampleRate * duration));
+  const buffer = audio.createBuffer(1, length, audio.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+  const src = audio.createBufferSource();
+  src.buffer = buffer;
+  const filter = audio.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.Q.value = 0.9;
+  filter.frequency.setValueAtTime(fromHz, start);
+  filter.frequency.exponentialRampToValueAtTime(toHz, start + duration);
+  const gain = audio.createGain();
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime(peak, start + duration * 0.25);
+  gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+  src.connect(filter);
+  filter.connect(gain);
+  gain.connect(audio.destination);
+  src.start(start);
+  src.stop(start + duration + 0.02);
+}
+
+/** Soft card-flip: a short papery swish with a tiny thump, when a card is turned over on the table. */
+export function playCardFlip() {
+  if (!enabled || throttled('flip', 90)) return;
+  const audio = getContext();
+  if (!audio) return;
+  const t = audio.currentTime;
+  noise(audio, t, 0.11, 3200, 1400, 0.1);
+  tone(audio, 170, t + 0.01, 0.07, 'sine', 0.05);
+}
+
+/** A trick won by a wildcard (a trump beating the led suit): a rising whoosh and a quick sparkle, unlike the chime. */
+export function playWildWin() {
+  if (!enabled || throttled('wildwin', 400)) return;
+  const audio = getContext();
+  if (!audio) return;
+  const t = audio.currentTime;
+  noise(audio, t, 0.38, 500, 4200, 0.13);
+  [740, 988, 1319, 1760].forEach((f, i) => tone(audio, f, t + 0.22 + i * 0.07, 0.28, 'triangle', 0.09));
+}
+
+/** A short buzz on phones (where the browser allows it): it is your turn. Not tied to the speaker button, so it works on silent. */
+export function buzz(ms = 35) {
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(ms);
+  } catch {
+    // not supported: nothing to do
+  }
+}
+
 /** Error sound (audio/error.mp3): something not allowed happened. */
 export function playAlert() {
   if (!enabled || throttled('alert', 150)) return;

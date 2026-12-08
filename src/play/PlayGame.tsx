@@ -27,6 +27,7 @@ import {
 import { clearBotsGame, loadBotsGame, saveBotsGame } from './botsSave';
 import { GameView } from './GameView';
 import { HowToPlay } from './HowToPlay';
+import { HowItWorks, hasSeenHowItWorks } from './HowItWorks';
 import { SPEED } from './speed';
 import { useAllowPullToRefresh } from './usePullToRefresh';
 import { MAX_NAME_LENGTH } from '../group/protocol';
@@ -104,6 +105,9 @@ export function PlayGame({
   const n = seats.length;
   const counts = useMemo(() => (n ? roundCardCounts(n, short) : []), [n, short]);
   const dealerOf = (r: number) => getDealerIndexForRound(r, startDealer, n);
+
+  // a new player sees the one-screen "how it works" once, right before their first game
+  const [intro, setIntro] = useState(false);
 
   // ---- starting / dealing ----
   const startGame = () => {
@@ -255,12 +259,13 @@ export function PlayGame({
               : `${roundCardCounts(setup.count, setup.short)[0]} cards in the first round, down to 1, then a blind round with one face-down card.`}
           </p>
           <div className="pg-actions pg-actions-full">
-            <button className="pg-btn primary" onClick={startGame}>Play vs Bots</button>
+            <button className="pg-btn primary" onClick={() => (hasSeenHowItWorks() ? startGame() : setIntro(true))}>Play vs Bots</button>
             <button className="pg-btn" onClick={onBack}>Back</button>
           </div>
           <HowToPlay />
         </div>
         <PlayFooter note="Your game is saved only in this browser" />
+        {intro && <HowItWorks onDone={() => { setIntro(false); startGame(); }} />}
       </div>
     );
   }
