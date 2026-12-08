@@ -86,7 +86,7 @@ function playToTheEnd(start: RoomState, rng = seeded(3)): RoomState {
 
 describe('a person who runs out of time', () => {
   // four people, nobody ever answers: estimates and the wildcard wait for the person, only a card is played for them
-  it('has estimates and the wildcard wait forever, but gets a 30 s limit on a card, a random legal one', () => {
+  it('has estimates and the wildcard wait forever, but gets a 20 s limit on a card, a random legal one', () => {
     const lobby = lobbyWith(['Ann', 'Bo', 'Cy', 'Di']);
     let room = must(applyAction(lobby, lobby.hostId, { t: 'start' }, ctxAt(1)));
     const rng = seeded(5);

@@ -38,6 +38,7 @@ import './play.css';
 type Stage = 'setup' | 'playing' | 'summary' | 'over';
 
 const HUMAN = 0;
+const randomCard = <T,>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
 // the "Blind Round Only" test option is for developing on this computer; it is not shown on the live site
 const IS_LOCAL = typeof location !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const LEVEL_LABEL: Record<BotLevel, string> = { basic: 'Basic', intermediate: 'Intermediate', expert: 'Expert' };
@@ -150,6 +151,9 @@ export function PlayGame({
     setStage('playing');
   };
 
+  // when your card will be played for you if you have not played it (null when it is not your turn to play)
+  const [turnDeadline, setTurnDeadline] = useState<number | null>(null);
+
   // ---- the game loop: bots act, tricks resolve, rounds end ----
   useEffect(() => {
     if (!hand || stage !== 'playing') return;
@@ -174,6 +178,15 @@ export function PlayGame({
       if (isTrickComplete(hand)) {
         // the table shows the cards, slides them under the winner's card, then flies the stack up to the winner's name (GameView)
         later(3350, () => setHand((h) => (h && isTrickComplete(h) ? resolveTrick(h) : h)));
+      } else if (!seats[hand.turn]?.isBot) {
+        // you: if you have not played a card 20 s into your turn, a random legal one is played for you (the bots never take longer than that)
+        const who = hand.turn;
+        const announce = hand.tricks.length === 0 && hand.trick.length === 0 ? 3000 : 0;
+        const wait = (announce + 20_000) * SPEED;
+        setTurnDeadline(Date.now() + wait);
+        later(announce + 20_000, () =>
+          setHand((h) => (h && h.phase === 'playing' && h.turn === who && !isTrickComplete(h) ? playCard(h, who, randomCard(legalCards(h, who))) : h)),
+        );
       } else if (seats[hand.turn]?.isBot) {
         const who = hand.turn;
         // a bot "thinks" for a random 1 – 4 s with a full hand, like a real person; the fewer cards it holds the quicker it decides
@@ -195,7 +208,10 @@ export function PlayGame({
         setStage('summary');
       });
     }
-    return () => timers.forEach((t) => window.clearTimeout(t));
+    return () => {
+      timers.forEach((t) => window.clearTimeout(t));
+      setTurnDeadline(null);
+    };
   }, [hand, stage, seats]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------------------------------------------------------------- setup screen
@@ -281,6 +297,7 @@ export function PlayGame({
       history={history}
       startDealer={startDealer}
       short={short}
+      turnDeadline={turnDeadline}
       gameNo={dealNo}
       subtitle={`${n} players • ${LEVEL_LABEL[botLevel]} bots`}
       footerNote="Your game is saved only in this browser"

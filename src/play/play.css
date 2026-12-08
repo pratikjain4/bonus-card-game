@@ -651,7 +651,7 @@ html.pg-refresh-ok.pg-refresh-ok body {
 @media (prefers-reduced-motion: reduce) { .hiw-card *, .hiw-card { animation: none !important; } }
 
 /* group games: the auto-play countdown pill (last 10 s of a person's 30 s turn) */
-.pg-autoplay { position: relative; overflow: hidden; margin: 8px auto 0; width: fit-content; max-width: 92%; padding: 6px 16px; border-radius: 999px; background: #fff; border: 1px solid #fed7aa; text-align: center; font-size: .95rem; color: #b45309; }
+.pg-autoplay { position: relative; overflow: hidden; margin: 8px auto 0; width: min(240px, 92%) !important; max-width: none; padding: 6px 16px; border-radius: 999px; background: #fff; border: 1px solid #fed7aa; text-align: center; font-size: .95rem; color: #b45309; }
 .pg-autoplay-bar { position: absolute; left: 0; top: 0; bottom: 0; background: #fed7aa; opacity: .7; transition: width .25s linear; }
 .pg-autoplay b { position: relative; }
 .pg-autoplay.is-urgent { border-color: #fca5a5; color: #dc2626; animation: pgAutoFlash .7s ease-in-out infinite; }

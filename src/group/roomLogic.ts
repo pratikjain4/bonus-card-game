@@ -77,7 +77,7 @@ export const TRICK_SHOW = 3350;
 export const FIRST_PLAY_EXTRA = 3000;
 export const ROUND_DONE = 700;
 /** A real player who has not played a card this long after it became their turn gets a random legal card played for them (estimates and the wildcard choice always wait for the person). */
-export const HUMAN_TURN_LIMIT = 30_000;
+export const HUMAN_TURN_LIMIT = 20_000;
 /** The app shows the countdown only for the last part of that time. */
 export const COUNTDOWN_SHOWN = 10_000;
 /** The round summary moves on by itself after this long if the host does not press Next. */
