@@ -1,6 +1,6 @@
 // Group Play: friends on their own phones or laptops in one room. The server (server/) deals the cards and checks every move;
 // this file is the lobby, the "create / join a room" screens, and the adapter that feeds the shared table (GameView).
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Bot, Check, Copy, Crown, LogOut, Share2, Tv, UserMinus, WifiOff } from 'lucide-react';
 import { useAllowPullToRefresh } from '../play/usePullToRefresh';
 import { useWakeLock } from '../game/useWakeLock';
@@ -25,7 +25,8 @@ import {
   normalizeRoomCode,
   type RoomView,
 } from './protocol';
-import { hasSeatToken, UNREACHABLE, useRoom, type RoomClient } from './useRoom';
+import { PLAYER_COLORS } from '../game/bonusRules';
+import { COLOR_KEY, hasSeatToken, UNREACHABLE, useRoom, type RoomClient } from './useRoom';
 import './group.css';
 
 const NAME_KEY = 'bonus-play-name';
@@ -38,9 +39,21 @@ const GONE_HOLD_MS = 1000; // then it stays this long at 0 before going back
 
 // ---------------------------------------------------------------- create / join
 
+/** Your colour for Group Play: remembered in this browser, a random one the first time. */
+function useColorPref(): [string, (c: string) => void] {
+  const [color, setColor] = useState(() => {
+    const saved = localStorage.getItem(COLOR_KEY);
+    const c = saved && PLAYER_COLORS.includes(saved) ? saved : PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)];
+    localStorage.setItem(COLOR_KEY, c);
+    return c;
+  });
+  return [color, (c) => { localStorage.setItem(COLOR_KEY, c); setColor(c); }];
+}
+
 export function GroupHome({ onRoom, onWatch, onBack }: { onRoom: (code: string) => void; onWatch: (code: string) => void; onBack: () => void }) {
   useAllowPullToRefresh();
   const [name, setName] = useState(() => (localStorage.getItem(NAME_KEY) ?? '').slice(0, MAX_NAME_LENGTH));
+  const [color, setColor] = useColorPref();
   const [code, setCode] = useState('');
   const [mode, setMode] = useState<'join' | 'create' | 'watch'>('join');
   const [busy, setBusy] = useState(false);
@@ -104,17 +117,20 @@ export function GroupHome({ onRoom, onWatch, onBack }: { onRoom: (code: string) 
   );
 
   const nameField = (
-    <label className="pg-field">
+    <div className="pg-field">
       <span>Your name</span>
-      <input
-        value={name}
-        maxLength={MAX_NAME_LENGTH}
-        placeholder="e.g. Asha"
-        onFocus={(e) => { const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
-        onChange={(e) => setName(e.target.value.replace(/^\s+/, ''))} // no leading spaces
-        onBlur={() => setName((n) => n.trim())} // and none left at the end
-      />
-    </label>
+      <div className="pg-name-row">
+        <input
+          value={name}
+          maxLength={MAX_NAME_LENGTH}
+          placeholder="e.g. Asha"
+          onFocus={(e) => { const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
+          onChange={(e) => setName(e.target.value.replace(/^\s+/, ''))} // no leading spaces
+          onBlur={() => setName((n) => n.trim())} // and none left at the end
+        />
+        <ColorPicker value={color} onPick={setColor} />
+      </div>
+    </div>
   );
 
   return (
@@ -478,6 +494,7 @@ function Message({ title, text, onBack, onHome }: { title: string; text: string;
 /** Shown to someone who opened an invite link: they pick a name, then join. */
 function NameGate({ code, onName, onBack, onHome }: { code: string; onName: (name: string) => void; onBack: () => void; onHome: () => void }) {
   const [name, setName] = useState(() => (localStorage.getItem(NAME_KEY) ?? '').slice(0, MAX_NAME_LENGTH));
+  const [color, setColor] = useColorPref();
   return (
     <div className="pg-root">
       <Topbar subtitle="Group Play" onBrand={onHome} />
@@ -487,19 +504,22 @@ function NameGate({ code, onName, onBack, onHome }: { code: string; onName: (nam
         </div>
         <h1>You’re invited!</h1>
         <p className="pg-lead">Join the game in room <b className="gp-code-inline">{code}</b>.</p>
-        <label className="pg-field">
+        <div className="pg-field">
           <span>Your name</span>
-          <input
-            autoFocus
-            value={name}
-            maxLength={MAX_NAME_LENGTH}
-            placeholder="Your name"
-            onFocus={(e) => { const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
-            onChange={(e) => setName(e.target.value.replace(/^\s+/, ''))}
-            onBlur={() => setName((n) => n.trim())}
-            onKeyDown={(e) => e.key === 'Enter' && name.trim() && onName(name.trim())}
-          />
-        </label>
+          <div className="pg-name-row">
+            <input
+              autoFocus
+              value={name}
+              maxLength={MAX_NAME_LENGTH}
+              placeholder="Your name"
+              onFocus={(e) => { const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
+              onChange={(e) => setName(e.target.value.replace(/^\s+/, ''))}
+              onBlur={() => setName((n) => n.trim())}
+              onKeyDown={(e) => e.key === 'Enter' && name.trim() && onName(name.trim())}
+            />
+            <ColorPicker value={color} onPick={setColor} />
+          </div>
+        </div>
         <div className="pg-actions">
           <button className="pg-btn primary" disabled={!name.trim()} onClick={() => onName(name.trim())}>Join game</button>
           <button className="pg-btn" onClick={onBack}>Not now</button>
@@ -522,6 +542,19 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
   const host = view.seats.find((s) => s.isHost);
   const count = view.seats.length;
   const enough = count >= MIN_ROOM_PLAYERS;
+  // a small notice at the top for 2 s whenever another person joins the waiting room
+  const knownSeats = useRef(new Set(view.seats.map((x) => x.id)));
+  const [joined, setJoined] = useState<{ key: number; text: string }[]>([]);
+  useEffect(() => {
+    const fresh = view.seats.filter((x) => !knownSeats.current.has(x.id));
+    fresh.forEach((x) => knownSeats.current.add(x.id));
+    const people = fresh.filter((x) => !x.bot && x.id !== me?.id);
+    if (!people.length) return;
+    const items = people.map((x) => ({ key: Date.now() + Math.random(), text: `${x.name} joined the room` }));
+    setJoined((j) => [...j, ...items]);
+    const id = window.setTimeout(() => setJoined((j) => j.filter((x) => !items.some((it) => it.key === x.key))), 2000);
+    return () => window.clearTimeout(id);
+  }, [view.seats]); // eslint-disable-line react-hooks/exhaustive-deps
   const [confirmLeave, setConfirmLeave] = useState<'group' | 'home' | null>(null);
   // the host leaving deletes the room for everybody, so ask first; a guest just leaves
   const tryLeave = (to: 'group' | 'home') => (isHost ? setConfirmLeave(to) : onLeave(to));
@@ -547,6 +580,11 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
           Leave
         </button>
       </Topbar>
+      {joined.length > 0 && (
+        <div className="gp-joins" role="status" aria-live="polite">
+          {joined.map((j) => <div key={j.key} className="gp-join">{j.text}</div>)}
+        </div>
+      )}
       <div className="pg-setup gp-lobby">
         <h1>Waiting room</h1>
         <p className="pg-lead">Share this link with your friends. They open it, type a name, and they’re in.</p>

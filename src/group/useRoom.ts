@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { roomSocketUrl } from './config';
 import { CLOSE, type ClientMsg, type HelloMsg, type RoomView, type ServerMsg } from './protocol';
 
+/** The colour this browser last chose for itself in Group Play. */
+export const COLOR_KEY = 'bonus-group-color';
 const tokenKey = (code: string) => `bonus-room-${code}`;
 export const hasSeatToken = (code: string) => !!localStorage.getItem(tokenKey(code));
 
@@ -70,7 +72,7 @@ export function useRoom(code: string, name: string | null, spectator = false): R
         opened = true;
         window.clearTimeout(hang);
         lastHeard = Date.now();
-        const hello: HelloMsg = { t: 'hello', name, token: spectator ? '' : (localStorage.getItem(tokenKey(code)) ?? ''), ...(spectator ? { spectator: true } : {}) };
+        const hello: HelloMsg = { t: 'hello', name, token: spectator ? '' : (localStorage.getItem(tokenKey(code)) ?? ''), ...(spectator ? { spectator: true } : { color: localStorage.getItem(COLOR_KEY) ?? undefined }) };
         ws.send(JSON.stringify(hello));
       };
 

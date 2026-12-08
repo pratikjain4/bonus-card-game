@@ -80,7 +80,7 @@ export class Room extends DurableObject<Env> {
     const att = ws.deserializeAttachment() as Attachment | null;
     if (!att) {
       // not seated yet: the only thing a new connection may do is introduce itself
-      if (msg.t === 'hello') await this.join(ws, String(msg.name ?? ''), String(msg.token ?? ''), (msg as HelloMsg).spectator === true);
+      if (msg.t === 'hello') await this.join(ws, String(msg.name ?? ''), String(msg.token ?? ''), (msg as HelloMsg).spectator === true, typeof (msg as HelloMsg).color === 'string' ? (msg as HelloMsg).color : undefined);
       return;
     }
     if (att.spectator) return; // a spectator may only watch
@@ -126,7 +126,7 @@ export class Room extends DurableObject<Env> {
 
   // ------------------------------------------------------------ joining
 
-  private async join(ws: WebSocket, name: string, token: string, spectator = false): Promise<void> {
+  private async join(ws: WebSocket, name: string, token: string, spectator = false, color?: string): Promise<void> {
     const room = this.room;
     if (!room) {
       ws.close(CLOSE.notFound, 'Room not found');
@@ -154,7 +154,7 @@ export class Room extends DurableObject<Env> {
       return;
     }
     const fresh = newToken();
-    const added = addPerson(room, name, fresh, now);
+    const added = addPerson(room, name, fresh, now, color);
     if (!added.ok) {
       ws.close(CLOSE.unavailable, added.error.slice(0, 100));
       return;

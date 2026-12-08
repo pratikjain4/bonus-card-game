@@ -137,12 +137,13 @@ export function addPerson(
   rawName: string,
   token: string,
   now: number,
+  preferredColor?: string,
 ): { ok: true; room: RoomState; seatId: string } | { ok: false; error: string } {
   if (room.stage !== 'lobby') return { ok: false, error: 'This game has already started.' };
   if (room.seats.length >= MAX_ROOM_PLAYERS) return { ok: false, error: 'This room is full.' };
   const id = `p${room.seatSeq}`;
   const name = uniqueName(room.seats, sanitizeName(rawName) || 'Player');
-  const seat: RoomSeat = { id, name, color: freeColor(room), bot: null, token };
+  const seat: RoomSeat = { id, name, color: preferredColor && PLAYER_COLORS.includes(preferredColor) && !room.seats.some((x) => x.color === preferredColor) ? preferredColor : freeColor(room), bot: null, token };
   const next: RoomState = {
     ...room,
     seats: [...room.seats, seat],

@@ -95,6 +95,8 @@ export interface HelloMsg {
   token: string;
   /** True for a spectator: a read-only connection (no seat) that shows the game on a big screen. */
   spectator?: boolean;
+  /** The colour this person would like (used if nobody has it yet; otherwise they get a free one). */
+  color?: string;
 }
 
 export type ClientMsg =

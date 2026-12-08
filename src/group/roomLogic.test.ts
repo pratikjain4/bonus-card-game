@@ -332,6 +332,18 @@ describe('short game', () => {
     expect(applyAction(room, a.id, { t: 'color', color: b.color }, ctxAt(3)).ok).toBe(false);
   });
 
+  it('a joining person gets the colour they asked for if it is free, otherwise a free one', () => {
+    const lobby = lobbyWith(['Ann', 'Bo']);
+    const taken = lobby.seats[0].color;
+    const free = PLAYER_COLORS.find((c) => !lobby.seats.some((s) => s.color === c))!;
+    const a = addPerson(lobby, 'Cy', 'tok1', 5, free);
+    expect(a.ok && a.room.seats[2].color).toBe(free);
+    const b = addPerson(lobby, 'Di', 'tok2', 5, taken);
+    expect(b.ok && b.room.seats[2].color).not.toBe(taken);
+    const c = addPerson(lobby, 'Ed', 'tok3', 5, '#nope');
+    expect(c.ok && PLAYER_COLORS.includes(c.room.seats[2].color)).toBe(true);
+  });
+
   it('only the host can pick it, and only in the lobby; it then deals 5 cards and ends after the blind round', () => {
     const lobby = lobbyWith(['Ann', 'Bo', 'Cy', 'Di']);
     const guest = lobby.seats[1].id;

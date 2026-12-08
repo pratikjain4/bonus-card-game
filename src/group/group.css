@@ -113,3 +113,11 @@
 .gp-home .gp-panel .pg-hint { margin-top: 12px; }
 /* spectators have no hand under the table, so give the status line room to breathe */
 .pg-root.is-spectator .pg-status { margin: 18px 0 14px; }
+
+/* "<name> joined the room": a small notice at the top of the page */
+.gp-joins { position: fixed; top: 12px; left: 0; right: 0; z-index: 70; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.gp-join {
+  background: #1e3a8a; color: #fff; font-weight: 700; font-size: .95rem; padding: 9px 18px; border-radius: 999px; max-width: 92vw;
+  box-shadow: 0 8px 22px rgba(15, 42, 82, .35); animation: gpJoin 2s ease both;
+}
+@keyframes gpJoin { 0% { opacity: 0; transform: translateY(-14px); } 10%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
