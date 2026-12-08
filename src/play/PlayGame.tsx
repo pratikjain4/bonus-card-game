@@ -37,6 +37,8 @@ import './play.css';
 type Stage = 'setup' | 'playing' | 'summary' | 'over';
 
 const HUMAN = 0;
+// the "Blind Round Only" test option is for developing on this computer; it is not shown on the live site
+const IS_LOCAL = typeof location !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 const LEVEL_LABEL: Record<BotLevel, string> = { basic: 'Basic', intermediate: 'Intermediate', expert: 'Expert' };
 
 export type PlayRoute = 'select' | 'play';
@@ -244,7 +246,7 @@ export function PlayGame({
             <div className="pg-seg">
               <button className={!setup.short ? 'active' : ''} onClick={() => setSetup({ ...setup, short: false })}>Full game</button>
               <button className={setup.short === true ? 'active' : ''} onClick={() => setSetup({ ...setup, short: true })}>Short game</button>
-              <button className={setup.short === 'blind' ? 'active' : ''} onClick={() => setSetup({ ...setup, short: 'blind' })}>Blind Round Only</button>
+              {IS_LOCAL && <button className={setup.short === 'blind' ? 'active' : ''} onClick={() => setSetup({ ...setup, short: 'blind' })}>Blind Round Only</button>}
             </div>
           </div>
           <p className="pg-hint">
