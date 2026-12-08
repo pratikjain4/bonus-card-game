@@ -503,17 +503,6 @@ export function GameView(p: GameViewProps) {
     } else status = 'Round Completed';
   }
 
-  // the next step, shown in the top bar
-  let nextStep: string | null = null;
-  if (stage === 'playing') {
-    if (hand.phase === 'bidding') nextStep = `${seats[hand.turn].name} to estimate`;
-    else if (hand.phase === 'wildcard') nextStep = `${seats[hand.turn].name} to pick the wildcard`;
-    else if (hand.phase === 'playing')
-      nextStep = trickDone ? `${seats[winnerNow!].name} wins the trick` : `${seats[hand.turn].name} to play`;
-    else nextStep = 'Round Completed';
-  } else if (stage === 'summary') nextStep = 'Round Completed';
-  else if (stage === 'over') nextStep = 'Game over';
-
   // someone the table is waiting on has dropped out: the host may hand their seat to a bot
   const stuckOn =
     stage === 'playing' && !trickDone && hand.phase !== 'done' && seats[hand.turn]?.offline && !seats[hand.turn].isBot ? hand.turn : null;
@@ -571,14 +560,13 @@ export function GameView(p: GameViewProps) {
       <div className="pg-bar">
         <div className="pg-bar-info">
           <span className="pg-badge pg-badge-cards" title="Cards each">{blind ? 0 : hand.cards}<CardsIcon /></span>
-          <div>
-            <div className="pg-bar-title">Round {hand.roundIndex + 1}</div>
-            <div className="pg-bar-sub">
-              {blind ? 'Blind round' : `${hand.cards} cards each`}
-              {' · '}Dealer {seats[hand.dealer].name}
-              {nextStep && ` · ${nextStep}`}
-            </div>
-          </div>
+          <div className="pg-bar-title">Round {hand.roundIndex + 1}</div>
+          {/* phones: the wildcard sits on the same line, right after the round name */}
+          {hand.trump && (
+            <span className={`pg-bar-wild ${isRedSuit(hand.trump) ? 'is-red' : ''}`} title={`Wildcard suit: ${SUIT_NAME[hand.trump]}`}>
+              Wildcard <b aria-label={SUIT_NAME[hand.trump]}><SuitIcon suit={hand.trump} /></b>
+            </span>
+          )}
         </div>
         {hand.trump && (
           <div className={`pg-wild ${isRedSuit(hand.trump) ? 'is-red' : ''}`} title={`Wildcard suit: ${SUIT_NAME[hand.trump]} — beats every other suit when you cannot follow the led suit`}>
@@ -587,13 +575,13 @@ export function GameView(p: GameViewProps) {
           </div>
         )}
         <div className="pg-bar-actions pg-bar-extra">
-          <button className="pg-btn small pg-icon-btn" onClick={() => setShowScore((v) => !v)}>
+          <button className="pg-btn small pg-icon-btn" onClick={() => setShowScore((v) => !v)} aria-label="Scorecard">
             <Eye size={14} className={`pg-eye-icon ${showScore ? '' : 'is-dim'}`} />
-            Scorecard
+            <span className="pg-bar-label">Scorecard</span>
           </button>
-          <button className="pg-btn small pg-icon-btn" onClick={() => setConfirm('quit')}>
+          <button className="pg-btn small pg-icon-btn" onClick={() => setConfirm('quit')} aria-label={p.quitLabel ?? 'Quit'}>
             <LogOut size={14} className="pg-quit-icon" />
-            {p.quitLabel ?? 'Quit'}
+            <span className="pg-bar-label">{p.quitLabel ?? 'Quit'}</span>
           </button>
         </div>
       </div>

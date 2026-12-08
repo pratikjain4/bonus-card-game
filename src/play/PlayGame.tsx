@@ -246,7 +246,7 @@ export function PlayGame({
             <div className="pg-seg">
               <button className={!setup.short ? 'active' : ''} onClick={() => setSetup({ ...setup, short: false })}>Full game</button>
               <button className={setup.short === true ? 'active' : ''} onClick={() => setSetup({ ...setup, short: true })}>Short game</button>
-              {IS_LOCAL && <button className={setup.short === 'blind' ? 'active' : ''} onClick={() => setSetup({ ...setup, short: 'blind' })}>Blind Round Only</button>}
+              {IS_LOCAL && <button className={setup.short === 'blind' ? 'active' : ''} onClick={() => setSetup({ ...setup, short: 'blind' })}>Blind Only</button>}
             </div>
           </div>
           <p className="pg-hint">
