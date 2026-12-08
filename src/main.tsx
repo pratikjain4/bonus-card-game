@@ -6,6 +6,9 @@ import { GroupHome, GroupRoom, SpectatorRoom } from './group/GroupGame';
 import { ModeSelect } from './play/ModeSelect';
 import { Notice } from './play/Notice';
 import { PlayGame, type PlayRoute } from './play/PlayGame';
+import { initPwa } from './pwa';
+
+initPwa();
 
 // Where each screen lives in the address bar:
 //   /                      the start page: Scoreboard only, Play vs Bots or Group Play (/game-options is the same page)

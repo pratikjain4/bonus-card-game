@@ -36,6 +36,7 @@ import {
 } from '../game/bonusRules';
 import { useWakeLock } from '../game/useWakeLock';
 import { VERSION_LABEL } from '../version';
+import { useInstall } from '../pwa';
 import { ColorPicker } from './ColorPicker';
 import { MAX_NAME_LENGTH } from '../group/protocol';
 import '../phone.css';
@@ -187,6 +188,8 @@ export function PhoneView({
 }: PhoneViewProps) {
   const [tab, setTab] = useState<Tab>('round');
   const [sheet, setSheet] = useState<Sheet>('none');
+  const install = useInstall();
+  const [iosHelp, setIosHelp] = useState(false);
   const [picker, setPicker] = useState<PickerTarget | null>(null);
   // each player's name as it was when its box got focus
   const nameBeforeEdit = useRef<Record<string, string>>({});
@@ -904,6 +907,22 @@ export function PhoneView({
                 {darkMode ? 'Light mode' : 'Dark mode'}
               </button>
             </div>
+
+            {install.state !== 'hidden' && (
+              <>
+                <button
+                  type="button"
+                  className="ph-btn is-wide"
+                  onClick={() => (install.state === 'prompt' ? void install.install().then(closeSheet) : setIosHelp((v) => !v))}
+                >
+                  <Download size={16} />
+                  Install app
+                </button>
+                {install.state === 'ios' && iosHelp && (
+                  <p className="ph-install-help">Tap the Share button in Safari, then “Add to Home Screen”. The game then opens full screen, like an app.</p>
+                )}
+              </>
+            )}
 
             <button
               type="button"
