@@ -555,20 +555,17 @@ html.pg-refresh-ok.pg-refresh-ok body {
   display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(15, 42, 82, .25);
 }
 .pg-swatch.is-on { border-color: var(--text-primary, #0f172a); box-shadow: 0 0 0 2px #fff inset; }
+.pg-sw-pop .pg-swatch { width: 36px; height: 36px; }
 .pg-swatch:disabled { opacity: .22; cursor: not-allowed; box-shadow: none; }
-.pg-colorpick { position: relative; display: flex; justify-content: center; }
-.pg-sw-row { flex-wrap: nowrap; }
-.pg-sw-phone { display: none; position: relative; }
-.pg-sw-trigger { width: 36px; height: 36px; border-color: var(--text-primary, #0f172a); }
+.pg-colorpick { position: relative; display: inline-flex; flex: none; }
+.pg-sw-trigger { flex: none; border-radius: 50%; border: 3px solid #fff; padding: 0; cursor: pointer; box-shadow: 0 0 0 1px var(--border-strong, #cbd5e1), 0 1px 4px rgba(15, 42, 82, .3); }
 .pg-sw-pop {
-  position: absolute; z-index: 20; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: repeat(3, 34px); gap: 10px;
+  position: absolute; z-index: 30; top: calc(100% + 8px); display: grid; grid-template-columns: repeat(3, 36px); gap: 10px;
   padding: 12px; background: #fff; border: 1px solid #cbd5e1; border-radius: 14px; box-shadow: 0 8px 24px rgba(15, 42, 82, .25);
 }
-@media (max-width: 600px) {
-  .pg-sw-row { display: none; }
-  .pg-sw-phone { display: block; }
-  .pg-sw-pop .pg-swatch { width: 34px; height: 34px; }
-}
+.pg-sw-pop.is-right { right: 0; } .pg-sw-pop.is-left { left: 0; }
+.pg-name-row { display: flex; align-items: center; gap: 10px; }
+.pg-name-row input { flex: 1; min-width: 0; }
 
 /* round-start banner: a face-down card flips over, its face names the round (four suits in the corners) */
 .pg-rb { grid-column: 1 / -1; grid-row: 2; place-self: center; position: relative; z-index: 8; display: grid; place-items: center; pointer-events: none; perspective: 700px; }

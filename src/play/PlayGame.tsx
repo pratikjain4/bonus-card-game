@@ -205,17 +205,20 @@ export function PlayGame({
           <p className="pg-lead">
             Estimate how many tricks you will win, then play your cards. Match your estimate and get <b>10 bonus points</b>.
           </p>
-          <label className="pg-field">
+          <div className="pg-field">
             <span>Your name</span>
-            <input
-              value={setup.name}
-              maxLength={MAX_NAME_LENGTH}
-              placeholder="You"
-              onFocus={(e) => { const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
-              onChange={(e) => setSetup({ ...setup, name: e.target.value.replace(/^\s+/, '') })} // no leading spaces
-              onBlur={() => setSetup((s) => ({ ...s, name: s.name.trim() }))} // and none left at the end
-            />
-          </label>
+            <div className="pg-name-row">
+              <input
+                value={setup.name}
+                maxLength={MAX_NAME_LENGTH}
+                placeholder="You"
+                onFocus={(e) => { const el = e.currentTarget; requestAnimationFrame(() => el.select()); }}
+                onChange={(e) => setSetup({ ...setup, name: e.target.value.replace(/^\s+/, '') })} // no leading spaces
+                onBlur={() => setSetup((s) => ({ ...s, name: s.name.trim() }))} // and none left at the end
+              />
+              <ColorPicker value={setup.color} onPick={(color) => setSetup({ ...setup, color })} />
+            </div>
+          </div>
           <div className="pg-field">
             <span>Players (you + bots)</span>
             <div className="pg-seg">
@@ -243,10 +246,6 @@ export function PlayGame({
               <button className={setup.short === true ? 'active' : ''} onClick={() => setSetup({ ...setup, short: true })}>Short game</button>
               <button className={setup.short === 'blind' ? 'active' : ''} onClick={() => setSetup({ ...setup, short: 'blind' })}>Blind Round Only</button>
             </div>
-          </div>
-          <div className="pg-field">
-            <span>Your colour</span>
-            <ColorPicker value={setup.color} onPick={(color) => setSetup({ ...setup, color })} />
           </div>
           <p className="pg-hint">
             {setup.short === 'blind'

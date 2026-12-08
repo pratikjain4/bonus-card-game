@@ -579,7 +579,17 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
         <ul className="gp-players">
           {view.seats.map((s, i) => (
             <li key={s.id} className={s.connected ? '' : 'is-offline'}>
-              <span className="pg-dot" style={{ background: s.color }} />
+              {i === view.you ? (
+                <ColorPicker
+                  size={22}
+                  align="left"
+                  value={s.color}
+                  taken={view.seats.filter((_, k) => k !== view.you).map((x) => x.color)}
+                  onPick={(color) => room.send({ t: 'color', color })}
+                />
+              ) : (
+                <span className="pg-dot" style={{ background: s.color }} />
+              )}
               <span className="gp-pname">{s.name}{i === view.you && <em> (you)</em>}</span>
               {s.isHost && <span className="gp-tag host"><Crown size={12} /> Host</span>}
               {s.bot && <span className="gp-tag"><Bot size={12} /> {BOT_LABEL[s.bot]} bot</span>}
@@ -592,17 +602,6 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
             </li>
           ))}
         </ul>
-
-        {view.you >= 0 && view.seats[view.you] && (
-          <div className="gp-addbot">
-            <span>Your colour</span>
-            <ColorPicker
-              value={view.seats[view.you].color}
-              taken={view.seats.filter((_, i) => i !== view.you).map((s) => s.color)}
-              onPick={(color) => room.send({ t: 'color', color })}
-            />
-          </div>
-        )}
 
         {isHost ? (
           <>
