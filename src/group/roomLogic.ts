@@ -4,7 +4,7 @@
 // A room is a lobby, then a game that runs round after round until the last (blind) round has been scored.
 // The server is the only place where the deck is dealt and moves are checked, so nobody can see another
 // player's hand or play a card they are not allowed to.
-import { getDealerIndexForRound, recolorPlayers, PLAYER_COLORS } from '../game/bonusRules';
+import { getDealerIndexForRound, nextFreeColor, PLAYER_COLORS } from '../game/bonusRules';
 import { pickDemoNames } from '../game/demoNames';
 import { SUITS, type Card } from '../play/cards';
 import {
@@ -129,7 +129,7 @@ function uniqueName(seats: RoomSeat[], wanted: string): string {
   return wanted;
 }
 
-const seatColor = (seq: number) => PLAYER_COLORS[seq % PLAYER_COLORS.length];
+const freeColor = (room: RoomState) => nextFreeColor(room.seats.map((s) => s.color));
 
 /** A new person takes a seat in the lobby. The first person to join is the host. */
 export function addPerson(
@@ -142,7 +142,7 @@ export function addPerson(
   if (room.seats.length >= MAX_ROOM_PLAYERS) return { ok: false, error: 'This room is full.' };
   const id = `p${room.seatSeq}`;
   const name = uniqueName(room.seats, sanitizeName(rawName) || 'Player');
-  const seat: RoomSeat = { id, name, color: seatColor(room.seatSeq), bot: null, token };
+  const seat: RoomSeat = { id, name, color: freeColor(room), bot: null, token };
   const next: RoomState = {
     ...room,
     seats: [...room.seats, seat],
@@ -162,13 +162,10 @@ const humans = (room: RoomState) => room.seats.filter((s) => s.bot === null);
 
 function startGame(room: RoomState, rng: Rng): RoomState {
   const n = room.seats.length;
-  const colored = recolorPlayers(room.seats.map((s) => ({ id: s.id, name: s.name })));
-  const seats = room.seats.map((s, i) => ({ ...s, color: colored[i].color! }));
   const startDealer = Math.floor(rng() * n);
   const counts = roundCardCounts(n, !!room.short);
   return {
     ...room,
-    seats,
     stage: 'playing',
     gameNo: room.gameNo + 1,
     startDealer,
@@ -210,7 +207,7 @@ export function applyAction(room: RoomState, seatId: string, msg: ClientMsg, ctx
       if (!GROUP_BOT_LEVELS.includes(msg.level)) return fail('That bot level is not available in group games.');
       const used = new Set(room.seats.map((s) => s.name.toLowerCase()));
       const name = pickDemoNames(100).find((x) => !used.has(x.toLowerCase())) ?? 'Bot';
-      const seat: RoomSeat = { id: `p${room.seatSeq}`, name, color: seatColor(room.seatSeq), bot: msg.level, token: '' };
+      const seat: RoomSeat = { id: `p${room.seatSeq}`, name, color: freeColor(room), bot: msg.level, token: '' };
       return touch({ ...room, seats: [...room.seats, seat], seatSeq: room.seatSeq + 1 });
     }
 
@@ -218,6 +215,13 @@ export function applyAction(room: RoomState, seatId: string, msg: ClientMsg, ctx
       if (!isHost) return fail('Only the host can choose the game length.');
       if (room.stage !== 'lobby') return fail('The length can only be changed in the lobby.');
       return touch({ ...room, short: msg.short === true });
+    }
+
+    case 'color': {
+      if (room.stage !== 'lobby') return fail('Colours can only be changed in the lobby.');
+      if (!PLAYER_COLORS.includes(msg.color)) return fail('Unknown colour.');
+      if (room.seats.some((s) => s.id !== seatId && s.color === msg.color)) return fail('Someone already has that colour.');
+      return touch({ ...room, seats: room.seats.map((s) => (s.id === seatId ? { ...s, color: msg.color } : s)) });
     }
 
     case 'kick': {
@@ -330,13 +334,17 @@ function botThinkTime(h: HandState, who: number, rng: Rng): number {
 }
 
 /** How long until the room next has to do something on its own, or null if it is waiting for a person. */
+/** How long the round-start banner plays on the table (ms). */
+const ROUND_INTRO = 2800;
+
 export function nextDelay(room: RoomState, rng: Rng): number | null {
   if (room.stage === 'summary') return SUMMARY_AUTO;
   const h = room.hand;
   if (room.stage !== 'playing' || !h) return null;
   switch (h.phase) {
     case 'bidding':
-      return isBotSeat(room, h.turn) ? BID_THINK : null;
+      // the round banner plays first on every screen, so the first estimate of a round waits for it
+      return isBotSeat(room, h.turn) ? BID_THINK + (h.bids.every((b) => b === null) ? ROUND_INTRO : 0) : null;
     case 'wildcard':
       return isBotSeat(room, h.turn) ? WILD_THINK : null;
     case 'playing': {

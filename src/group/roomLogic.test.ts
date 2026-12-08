@@ -1,3 +1,4 @@
+import { PLAYER_COLORS } from '../game/bonusRules';
 import { describe, expect, it } from 'vitest';
 import { createDeck, sameCard } from '../play/cards';
 import { legalBids, legalCards, roundCardCounts, type HandState } from '../play/engine';
@@ -315,6 +316,20 @@ describe('short game', () => {
     expect(roundCardCounts(4, true)).toEqual([5, 4, 3, 2, 1, 0]);
     expect(roundCardCounts(4)[0]).toBe(13);
     expect(roundCardCounts(7, true)).toEqual([5, 4, 3, 2, 1, 0]);
+  });
+
+  it('players pick their own colour in the lobby, never one that is taken, and it stays when the game starts', () => {
+    const lobby = lobbyWith(['Ann', 'Bo', 'Cy', 'Di']);
+    expect(new Set(lobby.seats.map((s) => s.color)).size).toBe(4);
+    const [a, b] = lobby.seats;
+    expect(applyAction(lobby, a.id, { t: 'color', color: b.color }, ctxAt(1)).ok).toBe(false);
+    expect(applyAction(lobby, a.id, { t: 'color', color: '#123456' }, ctxAt(1)).ok).toBe(false);
+    const free = PLAYER_COLORS.find((c) => !lobby.seats.some((s) => s.color === c))!;
+    let room = must(applyAction(lobby, a.id, { t: 'color', color: free }, ctxAt(1)));
+    expect(room.seats[0].color).toBe(free);
+    room = must(applyAction(room, room.hostId, { t: 'start' }, ctxAt(2)));
+    expect(room.seats[0].color).toBe(free);
+    expect(applyAction(room, a.id, { t: 'color', color: b.color }, ctxAt(3)).ok).toBe(false);
   });
 
   it('only the host can pick it, and only in the lobby; it then deals 5 cards and ends after the blind round', () => {

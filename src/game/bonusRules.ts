@@ -18,18 +18,15 @@ export const PLAYER_COLORS = [
   '#ea580c', // orange
   '#d97706', // amber
   '#4d9e0e', // green
-  '#16a34a', // emerald
   '#0d9488', // teal
-  '#0891b2', // cyan
   '#3b82f6', // blue
   '#6366f1', // indigo
   '#a855f7', // purple
-  '#c026d3', // magenta
   '#db2777', // pink
 ];
 
 // Hue (degrees) of each entry in PLAYER_COLORS, used to keep players far apart.
-const PLAYER_COLOR_HUES = [0, 21, 32, 94, 142, 175, 192, 217, 239, 271, 292, 333];
+const PLAYER_COLOR_HUES = [0, 21, 32, 94, 175, 217, 239, 271, 333];
 
 function minHueGap(indices: number[]): number {
   let best = 360;
@@ -76,6 +73,20 @@ function pickContrastingColors(count: number): string[] {
 export function recolorPlayers(players: Player[]): Player[] {
   const colors = pickContrastingColors(players.length);
   return players.map((p, i) => ({ ...p, color: colors[i] }));
+}
+
+/** A palette colour nobody has taken, as far (on the colour wheel) from the taken ones as possible. */
+export function nextFreeColor(taken: (string | undefined)[]): string {
+  const used = taken.map((c) => PLAYER_COLORS.indexOf(c ?? '')).filter((i) => i >= 0);
+  let best = 0;
+  let bestGap = -1;
+  PLAYER_COLORS.forEach((_, i) => {
+    if (used.includes(i)) return;
+    // distance on the colour wheel to the nearest taken colour
+    const nearest = used.length ? Math.min(...used.map((u) => minHueGap([i, u]))) : 360;
+    if (nearest > bestGap) { bestGap = nearest; best = i; }
+  });
+  return PLAYER_COLORS[best];
 }
 
 /** Colors from the palette that no other player has taken (the player's own stays available). */

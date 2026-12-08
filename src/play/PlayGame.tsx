@@ -1,7 +1,8 @@
 // Play vs Bots: you and 3 – 6 computer players at one table. The setup screen, the dealing and the bots' turns live here;
 // the table itself is GameView (shared with Group Play).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { getDealerIndexForRound, recolorPlayers } from '../game/bonusRules';
+import { getDealerIndexForRound, PLAYER_COLORS, recolorPlayers } from '../game/bonusRules';
+import { ColorPicker } from './ColorPicker';
 import { pickDemoNames } from '../game/demoNames';
 import { setSoundEnabled } from '../game/sound';
 import { SuitIcon } from './SuitIcon';
@@ -55,6 +56,7 @@ export function PlayGame({
     count: 4,
     level: 'basic' as BotLevel,
     short: false as boolean | 'blind',
+    color: PLAYER_COLORS[Math.floor(Math.random() * PLAYER_COLORS.length)],
   }));
   useAllowPullToRefresh();
   // a game that was on screen when the page was refreshed carries on (only when the address is the game's)
@@ -109,7 +111,11 @@ export function PlayGame({
     setBotLevel(setup.level);
     setShort(setup.short);
     const names = pickDemoNames(count + 2).filter((x) => x !== humanName).slice(0, count - 1);
+    // everyone gets a spread-out colour; you get the one you picked, and a bot that had it takes your auto colour instead
     const colored = recolorPlayers(Array.from({ length: count }, (_, i) => ({ id: `s${i}`, name: '' })));
+    const clash = colored.findIndex((p, i) => i !== HUMAN && p.color === setup.color);
+    if (clash >= 0) colored[clash].color = colored[HUMAN].color;
+    colored[HUMAN].color = setup.color;
     const next: Seat[] = colored.map((p, i) => ({
       id: p.id,
       name: i === HUMAN ? humanName : names[i - 1],
@@ -147,7 +153,9 @@ export function PlayGame({
     if (hand.phase === 'bidding') {
       const who = hand.turn;
       if (seats[who]?.isBot) {
-        later(1500, () => setHand((h) => (h && h.phase === 'bidding' && h.turn === who ? placeBid(h, who, botBid(h, who, botLevel)) : h)));
+        // the round banner plays first (GameView), so the first estimate of a round waits for it
+        const intro = (hand.bids as (number | null)[]).every((b) => b === null) ? 2800 : 0;
+        later(intro + 1500, () => setHand((h) => (h && h.phase === 'bidding' && h.turn === who ? placeBid(h, who, botBid(h, who, botLevel)) : h)));
       }
     } else if (hand.phase === 'wildcard') {
       const who = hand.turn;
@@ -235,6 +243,10 @@ export function PlayGame({
               <button className={setup.short === true ? 'active' : ''} onClick={() => setSetup({ ...setup, short: true })}>Short game</button>
               <button className={setup.short === 'blind' ? 'active' : ''} onClick={() => setSetup({ ...setup, short: 'blind' })}>Blind Round Only</button>
             </div>
+          </div>
+          <div className="pg-field">
+            <span>Your colour</span>
+            <ColorPicker value={setup.color} onPick={(color) => setSetup({ ...setup, color })} />
           </div>
           <p className="pg-hint">
             {setup.short === 'blind'

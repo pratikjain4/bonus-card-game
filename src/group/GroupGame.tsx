@@ -6,6 +6,7 @@ import { useAllowPullToRefresh } from '../play/usePullToRefresh';
 import { useWakeLock } from '../game/useWakeLock';
 import { setSoundEnabled } from '../game/sound';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { ColorPicker } from '../play/ColorPicker';
 import { HowToPlay } from '../play/HowToPlay';
 import { GameView } from '../play/GameView';
 import { SuitIcon } from '../play/SuitIcon';
@@ -591,6 +592,17 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
             </li>
           ))}
         </ul>
+
+        {view.you >= 0 && view.seats[view.you] && (
+          <div className="gp-addbot">
+            <span>Your colour</span>
+            <ColorPicker
+              value={view.seats[view.you].color}
+              taken={view.seats.filter((_, i) => i !== view.you).map((s) => s.color)}
+              onPick={(color) => room.send({ t: 'color', color })}
+            />
+          </div>
+        )}
 
         {isHost ? (
           <>

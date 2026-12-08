@@ -352,6 +352,39 @@ export function GameView(p: GameViewProps) {
     return () => window.clearTimeout(id);
   }, [hand.trump, hand.roundIndex, stage, gameNo]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // a face-down card flips over at the start of every round to announce it (not when you just reconnected to a round in progress)
+  const freshStart = hand.phase === 'bidding' && (hand.bids as (number | null)[]).every((b) => b === null);
+  const bannered = useRef(freshStart ? '' : `${gameNo}-${hand.roundIndex}`);
+  const [banner, setBanner] = useState<string | null>(null);
+  useEffect(() => {
+    if (stage !== 'playing' || hand.phase !== 'bidding') return;
+    const key = `${gameNo}-${hand.roundIndex}`;
+    if (bannered.current === key) return;
+    bannered.current = key;
+    setBanner(key);
+  }, [hand.roundIndex, hand.phase, stage, gameNo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // nobody can estimate until the banner has finished
+  const intro = banner !== null || (stage === 'playing' && freshStart && bannered.current !== `${gameNo}-${hand.roundIndex}`);
+  useEffect(() => {
+    if (!banner) return;
+    const id = window.setTimeout(() => setBanner(null), 2800 * SPEED);
+    return () => window.clearTimeout(id);
+  }, [banner]);
+
+  // while the table waits for a person (you, or another player in a group game) to estimate or play, a soft flashing line says so
+  const waiter = stage === 'playing' && !intro && !wildAnnounce && (hand.phase === 'bidding' || (hand.phase === 'playing' && !trickDone)) ? seats[hand.turn] : undefined;
+  const waitFor = !waiter || waiter.isBot ? '' : `Waiting for ${waiter.name} to ${hand.phase === 'bidding' ? 'Estimate' : 'play a Card'}`;
+  // ...but only once the person has taken more than 4 s (the timer restarts on every new turn)
+  const waitTurnKey = waitFor ? `${gameNo}-${hand.roundIndex}-${hand.phase}-${hand.turn}-${hand.tricks.length}-${hand.trick.length}` : '';
+  const [waitShown, setWaitShown] = useState('');
+  useEffect(() => {
+    setWaitShown('');
+    if (!waitTurnKey) return;
+    const id = window.setTimeout(() => setWaitShown(waitTurnKey), 4000 * SPEED);
+    return () => window.clearTimeout(id);
+  }, [waitTurnKey]);
+  const waitText = waitFor && waitShown === waitTurnKey ? waitFor : '';
+
   const gatherDelta = useRef(new Map<HTMLElement, { dx: number; dy: number }>());
   // the other cards of a finished trick slide under the winner's card, then the stack flies up to the winner's name
   useLayoutEffect(() => {
@@ -464,7 +497,7 @@ export function GameView(p: GameViewProps) {
     } else if (hand.phase === 'playing') {
       if (trickDone) status = `${seats[winnerNow!].name} wins the trick`;
       else if (humanPlays)
-        status = selected ? `Tap ${cardName(selected)} again, or swipe it up, to play it` : blind ? 'Your turn — tap or swipe up your blind card' : 'Your turn — tap a card, or swipe one up to throw it';
+        status = selected ? `Tap ${cardName(selected)} again, or swipe it up, to play it` : blind ? 'Your turn : Tap or swipe up your blind card' : 'Your turn : Tap a card, or swipe one up to throw it';
       else if (hand.turn === me) status = 'Your turn';
       else status = `${nameOf(hand.turn)} is playing…`;
     } else status = 'Round Completed';
@@ -567,6 +600,22 @@ export function GameView(p: GameViewProps) {
 
       {/* table */}
       <div className={`pg-table ${n > 4 ? 'is-crowded' : ''} ${n > 5 ? 'is-packed' : ''}`} style={{ ['--n' as string]: n }}>
+        {banner && (
+          <div className="pg-rb" key={`rb-${banner}`} aria-hidden="true" style={{ ['--sp' as string]: SPEED }}>
+            <div className="pg-rb-card">
+              <div className="pg-rb-back" />
+              <div className="pg-rb-face">
+                <span className="pg-rb-s tl"><SuitIcon suit="S" /></span>
+                <span className="pg-rb-s tr r"><SuitIcon suit="H" /></span>
+                <span className="pg-rb-s bl"><SuitIcon suit="C" /></span>
+                <span className="pg-rb-s br r"><SuitIcon suit="D" /></span>
+                <b>ROUND {hand.roundIndex + 1}</b>
+                <span>{blind ? 'Blind round' : `${hand.cards} ${hand.cards === 1 ? 'card' : 'cards'} each`}</span>
+              </div>
+            </div>
+          </div>
+        )}
+        {waitText && <div className="pg-waiting" key={waitText} role="status" aria-live="polite">{waitText}</div>}
         {wildAnnounce && (
           <div className="pg-wild-announce" role="status" aria-live="polite">
             <small>{seats[wildAnnounce.by].isMe ? 'You chose the wildcard' : `${seats[wildAnnounce.by].name} chose the wildcard`}</small>
@@ -590,7 +639,6 @@ export function GameView(p: GameViewProps) {
                 )}
                 <div className="pg-seat-head">
                   <div className="pg-seat-name">
-                    <span className="pg-dot" style={{ background: s.color }} />
                     {/* (a player who kept the default name "You" is already tagged, so the name is not written twice) */}
                     <span>{s.isMe && s.name.toLowerCase() === 'you' ? ' ' : s.name}</span>
                     {hand.dealer === i && <em className="pg-d" title="Dealer">D</em>}
@@ -639,7 +687,7 @@ export function GameView(p: GameViewProps) {
       </div>
 
       {/* bidding */}
-      {humanBids && (
+      {humanBids && !intro && (
         <div className="pg-bidbox">
           <div className="pg-status is-you">{status}</div>
           <div className="pg-bid-row">
@@ -660,7 +708,6 @@ export function GameView(p: GameViewProps) {
             })}
           </div>
           {bidBlocked !== null && <div className="pg-bid-note">You are last to estimate, so you can’t choose {bidBlocked}.</div>}
-          {blind && <div className="pg-bid-note">Blind round: nobody can see any card. Estimate blindly; each card is turned over as it is played.</div>}
         </div>
       )}
 
@@ -730,12 +777,10 @@ export function GameView(p: GameViewProps) {
                     style={{ ['--c' as string]: seats[pl.player].color }}
                   >
                     {cardName(pl.card)}
-                    {seats[pl.player].isBot && <Bot size={11} className="pg-bot-icon pg-bot-mini" aria-label="computer player" />}
                   </span>
                 ))}
                 <span className="pg-tw">
                   → {seats[t.winner].name}
-                  {seats[t.winner].isBot && <Bot size={14} className="pg-bot-icon" aria-label="computer player" />}
                 </span>
               </li>
             ))}

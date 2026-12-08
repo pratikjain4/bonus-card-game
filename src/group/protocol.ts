@@ -100,6 +100,7 @@ export interface HelloMsg {
 export type ClientMsg =
   | { t: 'addBot'; level: BotLevel }
   | { t: 'kick'; id: string } // host: removes a player from the lobby, or hands a disconnected player's seat to a bot mid-game
+  | { t: 'color'; color: string } // lobby: pick your own colour (not one somebody else has)
   | { t: 'length'; short: boolean } // host, in the lobby: full game or the short one
   | { t: 'start' }
   | { t: 'bid'; n: number }

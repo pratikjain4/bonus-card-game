@@ -392,11 +392,11 @@ describe('totals, bonuses and the podium', () => {
 });
 
 describe('player color choice',()=>{
-  it('offers 12 colors and hides the ones other players hold',()=>{
-    expect(PLAYER_COLORS).toHaveLength(12);
+  it('offers 9 colors and hides the ones other players hold',()=>{
+    expect(PLAYER_COLORS).toHaveLength(9);
     const players=createDefaultPlayers(4);
     const free=availableColorsFor(players,players[0].id);
-    expect(free).toHaveLength(9);
+    expect(free).toHaveLength(6);
     expect(free).toContain(players[0].color);
     for(const other of players.slice(1)) expect(free).not.toContain(other.color);
   });
