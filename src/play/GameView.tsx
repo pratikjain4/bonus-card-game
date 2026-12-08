@@ -350,7 +350,9 @@ export function GameView(p: GameViewProps) {
   useEffect(() => {
     if (!myTurnKey) return;
     const first = window.setTimeout(() => { playYourTurn(); buzz(); }, 350); // a short beat after the screen settles: it is your turn now
-    const ids = [8000, 9000, 10000, 15000, 16000, 17000].map((ms) => window.setTimeout(playTick, ms));
+    // (a card-play turn with the auto-play countdown has its own ticks, below, so these reminders are only for estimating and the wildcard)
+    const hasCountdown = p.turnDeadline !== undefined && hand.phase === 'playing';
+    const ids = hasCountdown ? [] : [8000, 9000, 10000, 15000, 16000, 17000].map((ms) => window.setTimeout(playTick, ms));
     return () => {
       window.clearTimeout(first);
       ids.forEach((id) => window.clearTimeout(id));
@@ -415,6 +417,15 @@ export function GameView(p: GameViewProps) {
     stage === 'playing' && !intro && msLeft !== null && msLeft > 0 && msLeft <= 10_000 && seats[hand.turn]
       ? { secs: Math.ceil(msLeft / 1000), urgent: msLeft <= 3_000, who: seats[hand.turn] }
       : null;
+
+  // on your own turn, five soft ticks with a short buzz while the auto-play countdown runs: at 9, 7, 5, 3 and 1 seconds left
+  const tickSecs = countdown?.who.isMe ? countdown.secs : null;
+  useEffect(() => {
+    if (tickSecs !== null && [9, 7, 5, 3, 1].includes(tickSecs)) {
+      playTick();
+      buzz(40);
+    }
+  }, [tickSecs]);
 
   const gatherDelta = useRef(new Map<HTMLElement, { dx: number; dy: number }>());
   // the other cards of a finished trick slide under the winner's card, then the stack flies up to the winner's name
