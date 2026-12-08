@@ -74,12 +74,12 @@
 
 /* felt table */
 .pg-table {
-  display: grid; grid-template-columns: repeat(var(--n), minmax(0, 235px)); grid-template-rows: auto minmax(190px, auto); justify-content: center; column-gap: calc(72px / var(--n)); row-gap: 8px; margin-top: 12px; padding: 26px 8px 14px;
+  display: grid; grid-template-columns: repeat(var(--n), minmax(0, 235px)); grid-template-rows: auto minmax(190px, auto); justify-content: center; column-gap: calc(72px / var(--n)); row-gap: 8px; margin-top: 12px; padding: 26px 8px 42px; position: relative; /* the bottom strip holds the "Waiting for…" line */
   border-radius: 8px; background: radial-gradient(ellipse at 50% 25%, #cfe4fd 0%, #93c0f4 80%);
   box-shadow: inset 0 2px 14px rgba(30, 64, 130, .22), 0 14px 30px -8px rgba(15, 42, 82, .45), 0 4px 10px rgba(15, 42, 82, .18); color: #0f2a52;
   --cws: 56px;
 }
-@media (max-width: 640px) { .pg-table { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-template-rows: auto minmax(112px, auto); column-gap: 3px; padding: 16px 4px 10px; } }
+@media (max-width: 640px) { .pg-table { grid-template-columns: repeat(var(--n), minmax(0, 1fr)); grid-template-rows: auto minmax(112px, auto); column-gap: 3px; padding: 16px 4px 38px; } }
 .pg-seat { position: relative; grid-row: 1 / span 2; display: grid; grid-template-rows: subgrid; justify-items: center; row-gap: 8px; min-width: 0; }
 .pg-seat-card {
   width: 100%; background: rgba(255, 255, 255, .55); border: 2px solid rgba(255, 255, 255, .8); border-radius: 12px;
@@ -593,10 +593,10 @@ html.pg-refresh-ok.pg-refresh-ok body {
 
 /* the table is waiting for a person: a soft flashing line in the empty part of the table */
 .pg-waiting {
-  grid-column: 1 / -1; grid-row: 2; align-self: end; justify-self: center; position: relative; z-index: 0; pointer-events: none; text-align: center; white-space: nowrap; margin-bottom: 2px;
-  font-size: 1.5rem; font-weight: 800; letter-spacing: .02em; color: #64748b; text-shadow: 0 1px 0 rgba(255, 255, 255, .7); padding: 0 8px;
+  position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 1; pointer-events: none; text-align: center; white-space: nowrap;
+  font-size: 1.5rem; font-weight: 800; letter-spacing: .02em; color: #64748b; text-shadow: 0 1px 0 rgba(255, 255, 255, .7); line-height: 1.2;
   animation: pgWaitFlash 1.6s ease-in-out infinite;
 }
-@media (max-width: 640px) { .pg-waiting { font-size: 1.1rem; white-space: normal; max-width: 92%; } }
+@media (max-width: 640px) { .pg-waiting { font-size: 1.05rem; bottom: 8px; } }
 @keyframes pgWaitFlash { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pg-waiting { animation: none; } }
