@@ -55,6 +55,8 @@ export interface RoomState {
   seats: RoomSeat[];
   hostId: string;
   startDealer: number;
+  /** The short game (5 cards down to the blind round); chosen by the host in the lobby. */
+  short?: boolean;
   gameNo: number;
   hand: HandState | null;
   history: HistoryEntry[];
@@ -163,7 +165,7 @@ function startGame(room: RoomState, rng: Rng): RoomState {
   const colored = recolorPlayers(room.seats.map((s) => ({ id: s.id, name: s.name })));
   const seats = room.seats.map((s, i) => ({ ...s, color: colored[i].color! }));
   const startDealer = Math.floor(rng() * n);
-  const counts = roundCardCounts(n);
+  const counts = roundCardCounts(n, !!room.short);
   return {
     ...room,
     seats,
@@ -179,7 +181,7 @@ function nextRound(room: RoomState, rng: Rng): RoomState {
   const h = room.hand;
   if (!h) return room;
   const n = room.seats.length;
-  const counts = roundCardCounts(n);
+  const counts = roundCardCounts(n, !!room.short);
   const r = h.roundIndex + 1;
   if (r >= counts.length) return { ...room, stage: 'over' };
   return { ...room, stage: 'playing', hand: dealHand(n, r, counts[r], getDealerIndexForRound(r, room.startDealer, n), rng) };
@@ -210,6 +212,12 @@ export function applyAction(room: RoomState, seatId: string, msg: ClientMsg, ctx
       const name = pickDemoNames(100).find((x) => !used.has(x.toLowerCase())) ?? 'Bot';
       const seat: RoomSeat = { id: `p${room.seatSeq}`, name, color: seatColor(room.seatSeq), bot: msg.level, token: '' };
       return touch({ ...room, seats: [...room.seats, seat], seatSeq: room.seatSeq + 1 });
+    }
+
+    case 'length': {
+      if (!isHost) return fail('Only the host can choose the game length.');
+      if (room.stage !== 'lobby') return fail('The length can only be changed in the lobby.');
+      return touch({ ...room, short: msg.short === true });
     }
 
     case 'kick': {
@@ -409,7 +417,8 @@ function publicHand(h: HandState, you: number): PublicHand {
     tricks: h.tricks,
     sizes: h.hands.map((x) => x.length),
     mine: blind ? [] : (h.hands[you] ?? []),
-    blindCards: blind ? h.hands.map((x, i) => (i === you ? null : (x[0] ?? null))) : null,
+    // the blind round: nobody sees any card (not even the others') until it is played
+    blindCards: blind ? h.hands.map(() => null) : null,
   };
 }
 
@@ -429,6 +438,7 @@ export function viewFor(room: RoomState, seatId: string, online: ReadonlySet<str
     })),
     gameNo: room.gameNo,
     startDealer: room.startDealer,
+    short: !!room.short,
     history: room.history,
     hand: room.hand ? publicHand(room.hand, you) : null,
     autoNextAt: room.stage === 'summary' ? room.due : null,

@@ -54,6 +54,7 @@ export function PlayGame({
     name: (localStorage.getItem('bonus-play-name') ?? '').slice(0, MAX_NAME_LENGTH),
     count: 4,
     level: 'basic' as BotLevel,
+    short: false as boolean | 'blind',
   }));
   useAllowPullToRefresh();
   // a game that was on screen when the page was refreshed carries on (only when the address is the game's)
@@ -63,7 +64,7 @@ export function PlayGame({
   // the address bar follows the screen: /play-vs-bots for the setup screen, /play-vs-bots/game once a game is on
   // the options screen always starts at 4 players, Basic bots
   useEffect(() => {
-    if (stage === 'setup') setSetup((x) => ({ ...x, count: 4, level: 'basic' }));
+    if (stage === 'setup') setSetup((x) => ({ ...x, count: 4, level: 'basic', short: false }));
   }, [stage]);
   const routeMounted = useRef(false);
   useEffect(() => {
@@ -84,6 +85,7 @@ export function PlayGame({
     setSoundEnabled(localStorage.getItem('bonus-play-sound') !== 'off');
   }, []);
   const [botLevel, setBotLevel] = useState<BotLevel>(resumed?.botLevel ?? 'basic');
+  const [short, setShort] = useState<boolean | 'blind'>(resumed?.short ?? false);
   const [startDealer, setStartDealer] = useState(resumed?.startDealer ?? 0);
   const [dealNo, setDealNo] = useState(resumed?.dealNo ?? 0); // bumps on every new game so the hand is re-dealt from scratch
   const [hand, setHand] = useState<HandState | null>(resumed?.hand ?? null);
@@ -92,11 +94,11 @@ export function PlayGame({
   // keep the game in the browser's storage while it is on screen; leaving it (Quit, New Game, back to setup) forgets it
   useEffect(() => {
     if (stage === 'setup' || !hand) clearBotsGame();
-    else saveBotsGame({ stage, seats, botLevel, startDealer, dealNo, hand, history });
-  }, [stage, seats, botLevel, startDealer, dealNo, hand, history]);
+    else saveBotsGame({ stage, seats, botLevel, short, startDealer, dealNo, hand, history });
+  }, [stage, seats, botLevel, short, startDealer, dealNo, hand, history]);
 
   const n = seats.length;
-  const counts = useMemo(() => (n ? roundCardCounts(n) : []), [n]);
+  const counts = useMemo(() => (n ? roundCardCounts(n, short) : []), [n, short]);
   const dealerOf = (r: number) => getDealerIndexForRound(r, startDealer, n);
 
   // ---- starting / dealing ----
@@ -105,6 +107,7 @@ export function PlayGame({
     const humanName = setup.name.trim() || 'You';
     localStorage.setItem('bonus-play-name', setup.name.trim());
     setBotLevel(setup.level);
+    setShort(setup.short);
     const names = pickDemoNames(count + 2).filter((x) => x !== humanName).slice(0, count - 1);
     const colored = recolorPlayers(Array.from({ length: count }, (_, i) => ({ id: `s${i}`, name: '' })));
     const next: Seat[] = colored.map((p, i) => ({
@@ -115,7 +118,7 @@ export function PlayGame({
       isBot: i !== HUMAN,
     }));
     const sd = HUMAN; // the human (first in the list) deals the first round
-    const cs = roundCardCounts(count);
+    const cs = roundCardCounts(count, setup.short);
     setSeats(next);
     setStartDealer(sd);
     setDealNo((d) => d + 1);
@@ -225,8 +228,18 @@ export function PlayGame({
               ))}
             </div>
           </div>
+          <div className="pg-field">
+            <span>Game length</span>
+            <div className="pg-seg">
+              <button className={!setup.short ? 'active' : ''} onClick={() => setSetup({ ...setup, short: false })}>Full game</button>
+              <button className={setup.short === true ? 'active' : ''} onClick={() => setSetup({ ...setup, short: true })}>Short game</button>
+              <button className={setup.short === 'blind' ? 'active' : ''} onClick={() => setSetup({ ...setup, short: 'blind' })}>Blind Round Only</button>
+            </div>
+          </div>
           <p className="pg-hint">
-            {roundCardCounts(setup.count)[0]} cards in the first round, down to 1, then a blind round with one face-down card.
+            {setup.short === 'blind'
+              ? 'Testing: just the blind round, one face-down card each.'
+              : `${roundCardCounts(setup.count, setup.short)[0]} cards in the first round, down to 1, then a blind round with one face-down card.`}
           </p>
           <div className="pg-actions pg-actions-full">
             <button className="pg-btn primary" onClick={startGame}>Play vs Bots</button>
@@ -249,6 +262,7 @@ export function PlayGame({
       hand={hand}
       history={history}
       startDealer={startDealer}
+      short={short}
       gameNo={dealNo}
       subtitle={`${n} players • ${LEVEL_LABEL[botLevel]} bots`}
       footerNote="Your game is saved only in this browser"

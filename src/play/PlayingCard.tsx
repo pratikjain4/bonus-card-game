@@ -13,7 +13,7 @@ interface PlayingCardProps {
 /** A standard playing card face (or its back). Size comes from the --cw CSS variable of its parent. */
 export function PlayingCard({ card, faceDown, className = '', style, ref }: PlayingCardProps) {
   if (faceDown || !card) {
-    return <div ref={ref} className={`pc pc-back ${className}`} style={style} aria-label="Face-down card" />;
+    return <div ref={ref} className={`pc pc-back ${className}`} style={style} aria-label="Face-down card"><span className="pc-back-in" /></div>;
   }
   const sym = SUIT_SYMBOL[card.suit];
   const label = rankLabel(card.rank);

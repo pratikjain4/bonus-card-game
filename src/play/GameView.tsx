@@ -2,7 +2,7 @@
 // with all their animations. It does not decide anything about the game: it shows the HandState it is given and reports what the
 // person clicks. Play vs Bots (PlayGame.tsx) and Group Play (group/GroupGame.tsx) both put it on screen.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Bot, Eye, LogOut, RotateCcw, WifiOff } from 'lucide-react';
+import { Bot, Eye, LogOut, RotateCcw, User, WifiOff } from 'lucide-react';
 import { Confetti } from '../components/Confetti';
 import { ConfirmModal } from '../components/ConfirmModal';
 import {
@@ -52,6 +52,8 @@ export interface GameViewProps {
   hand: HandState;
   history: HistoryEntry[];
   startDealer: number;
+  /** The short game (5 cards down to the blind round) instead of the full one. */
+  short?: boolean | 'blind';
   /** Changes with every new game, so the animations start from scratch. */
   gameNo: number;
   subtitle: string;
@@ -89,6 +91,20 @@ export interface GameViewProps {
   spectator?: boolean;
 }
 
+/** A small fan of three playing cards, the front one showing a spade. */
+function CardsIcon() {
+  return (
+    <svg width="24" height="18" viewBox="0 0 24 18" aria-hidden="true" strokeLinejoin="round">
+      <g fill="#fff" stroke="currentColor" strokeWidth="1.3">
+        <rect x="4.2" y="3.2" width="8" height="11.4" rx="1.6" transform="rotate(-22 8.2 9)" />
+        <rect x="11.8" y="3.2" width="8" height="11.4" rx="1.6" transform="rotate(22 15.8 9)" />
+        <rect x="8" y="1.6" width="8" height="12.6" rx="1.6" />
+      </g>
+      <path d="M12 5.2c-1.7 1.5-2.4 2.3-2.4 3.2a1.2 1.2 0 0 0 2.2.6c-.1.7-.3 1.2-.7 1.6h1.8c-.4-.4-.6-.9-.7-1.6a1.2 1.2 0 0 0 2.2-.6c0-.9-.7-1.7-2.4-3.2z" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function GameView(p: GameViewProps) {
   const { seats, me, stage, hand, history, startDealer, gameNo } = p;
 
@@ -102,7 +118,7 @@ export function GameView(p: GameViewProps) {
   const [bursts, setBursts] = useState<{ x: number; y: number }[]>([]);
 
   const n = seats.length;
-  const counts = useMemo(() => roundCardCounts(n), [n]);
+  const counts = useMemo(() => roundCardCounts(n, p.short ?? false), [n, p.short]);
   const dealerOf = (r: number) => getDealerIndexForRound(r, startDealer, n);
 
   const players: Player[] = useMemo(() => seats.map((s) => ({ id: s.id, name: s.name, color: s.color })), [seats]);
@@ -110,8 +126,11 @@ export function GameView(p: GameViewProps) {
   // ---- the tracking data (same shape the scorecard app uses) ----
   const rounds: RoundData[] = useMemo(() => {
     const base = createEmptyRounds(players);
-    return base.map((r, i) => {
+    return base.map((r) => {
       const entries = { ...r.entries };
+      // the scorecard always lists the full game's rows: find which round of THIS game (if any) has this card count
+      const i = counts.indexOf(r.cards);
+      if (i < 0) return { ...r, skipped: true };
       const h = history[i];
       if (h) {
         players.forEach((pl, pi) => (entries[pl.id] = { estimate: h.bids[pi], actual: h.won[pi] }));
@@ -126,7 +145,7 @@ export function GameView(p: GameViewProps) {
       }
       return r;
     });
-  }, [players, history, hand]);
+  }, [players, history, hand, counts]);
 
   const stats = useMemo(() => getPlayerStats(rounds, players, true), [rounds, players]);
 
@@ -448,7 +467,7 @@ export function GameView(p: GameViewProps) {
         status = selected ? `Tap ${cardName(selected)} again, or swipe it up, to play it` : blind ? 'Your turn — tap or swipe up your blind card' : 'Your turn — tap a card, or swipe one up to throw it';
       else if (hand.turn === me) status = 'Your turn';
       else status = `${nameOf(hand.turn)} is playing…`;
-    } else status = 'Round complete';
+    } else status = 'Round Completed';
   }
 
   // the next step, shown in the top bar
@@ -458,8 +477,8 @@ export function GameView(p: GameViewProps) {
     else if (hand.phase === 'wildcard') nextStep = `${seats[hand.turn].name} to pick the wildcard`;
     else if (hand.phase === 'playing')
       nextStep = trickDone ? `${seats[winnerNow!].name} wins the trick` : `${seats[hand.turn].name} to play`;
-    else nextStep = 'Round complete';
-  } else if (stage === 'summary') nextStep = 'Round complete';
+    else nextStep = 'Round Completed';
+  } else if (stage === 'summary') nextStep = 'Round Completed';
   else if (stage === 'over') nextStep = 'Game over';
 
   // someone the table is waiting on has dropped out: the host may hand their seat to a bot
@@ -474,7 +493,6 @@ export function GameView(p: GameViewProps) {
   const slotFor = (i: number): { card?: Card; held?: boolean } => {
     const played = hand.trick.find((pl) => pl.player === i);
     if (played) return { card: played.card };
-    if (blind && !seats[i].isMe && hand.hands[i].length) return { card: hand.hands[i][0], held: true };
     return {};
   };
 
@@ -519,7 +537,7 @@ export function GameView(p: GameViewProps) {
       {/* top bar */}
       <div className="pg-bar">
         <div className="pg-bar-info">
-          <span className="pg-badge">{blind ? 0 : hand.cards}</span>
+          <span className="pg-badge pg-badge-cards" title="Cards each">{blind ? 0 : hand.cards}<CardsIcon /></span>
           <div>
             <div className="pg-bar-title">Round {hand.roundIndex + 1}</div>
             <div className="pg-bar-sub">
@@ -562,12 +580,20 @@ export function GameView(p: GameViewProps) {
           return (
             <div key={s.id} className={`pg-seat ${active ? 'is-active' : ''} ${s.isMe ? 'is-me' : ''} ${s.offline ? 'is-offline' : ''}`} style={{ gridColumn: i + 1 }}>
               <div className="pg-seat-card" style={{ ['--c' as string]: s.color }}>
+                {/* who is who, on the top edge: a robot for the computer, a person for the others, and "You" for yourself */}
+                {s.isBot ? (
+                  <span className={`pg-seat-kind ${active ? 'is-thinking' : ''}`} title="Computer player"><Bot size={14} aria-label="computer player" /></span>
+                ) : s.isMe ? (
+                  <span className="pg-seat-kind is-you">You</span>
+                ) : (
+                  <span className="pg-seat-kind" title="Player"><User size={14} aria-label="player" /></span>
+                )}
                 <div className="pg-seat-head">
                   <div className="pg-seat-name">
                     <span className="pg-dot" style={{ background: s.color }} />
-                    <span>{myName(s)}</span>
+                    {/* (a player who kept the default name "You" is already tagged, so the name is not written twice) */}
+                    <span>{s.isMe && s.name.toLowerCase() === 'you' ? ' ' : s.name}</span>
                     {hand.dealer === i && <em className="pg-d" title="Dealer">D</em>}
-                    {s.isBot && <Bot size={16} className={`pg-bot-icon ${active ? 'is-thinking' : ''}`} aria-label="computer player" />}
                     {s.offline && <WifiOff size={14} className="pg-offline-icon" aria-label="disconnected" />}
                   </div>
                   <div className="pg-seat-total">{stats[s.id]?.total ?? 0} pts</div>
@@ -586,15 +612,26 @@ export function GameView(p: GameViewProps) {
                 className={`pg-slot ${sweeping !== null ? 'sweep' : ''}`}
                 style={{ ['--dx' as string]: sweeping !== null ? sweeping - i : 0 }}
               >
-                {slot.card && (
-                  <PlayingCard
-                    key={cardId(slot.card) + (slot.held ? 'h' : 'p')}
-                    card={slot.card}
-                    faceDown={p.spectator && slot.held}
-                    ref={s.isMe && !slot.held ? glide : undefined}
-                    className={`${hand.trump === slot.card.suit && !slot.held ? 'wild-badge' : ''} ${slot.held ? 'held' : s.isMe ? 'is-mine' : 'thrown from-above'} ${isWin && !slot.held && winnerNow === i ? 'is-winner' : ''}`}
-                  />
-                )}
+                {slot.card && (() => {
+                  const face = (
+                    <PlayingCard
+                      key={cardId(slot.card!) + (slot.held ? 'h' : 'p')}
+                      card={slot.card}
+                      faceDown={p.spectator && slot.held}
+                      ref={s.isMe && !slot.held ? glide : undefined}
+                      className={`${hand.trump === slot.card!.suit && !slot.held ? 'wild-badge' : ''} ${slot.held ? 'held' : s.isMe ? 'is-mine' : 'thrown from-above'} ${isWin && !slot.held && winnerNow === i ? 'is-winner' : ''}`}
+                    />
+                  );
+                  // the blind round: a card is turned over as it is played
+                  return blind ? (
+                    <span className="pc-flip"><span className="pc-flip-in">
+                      <span className="pc-flip-front">{face}</span>
+                      <span className="pc-flip-back"><PlayingCard faceDown /></span>
+                    </span></span>
+                  ) : face;
+                })()}
+                {/* once the other cards have slid under the winner's, it says so for a moment before everything is cleared away */}
+                {gatherTo === i && slot.card && <span className="pg-wins">Wins</span>}
               </div>
             </div>
           );
@@ -612,7 +649,7 @@ export function GameView(p: GameViewProps) {
                 <button
                   key={b}
                   className="pg-bid-btn"
-                  style={{ ['--k' as string]: target > 0 ? b / target : 0 }}
+                  style={{ ['--k' as string]: Math.min(1, b / 13) }} /* a number is always drawn at the same size, whatever the round */
                   disabled={!ok}
                   title={!ok ? `As dealer you can't estimate ${b}: the estimates would add up to ${target}` : `Estimate ${b}`}
                   onClick={() => doBid(b)}
@@ -623,7 +660,7 @@ export function GameView(p: GameViewProps) {
             })}
           </div>
           {bidBlocked !== null && <div className="pg-bid-note">You are last to estimate, so you can’t choose {bidBlocked}.</div>}
-          {blind && <div className="pg-bid-note">Blind round: you can see everyone else’s card, but not yours.</div>}
+          {blind && <div className="pg-bid-note">Blind round: nobody can see any card. Estimate blindly; each card is turned over as it is played.</div>}
         </div>
       )}
 
@@ -709,7 +746,7 @@ export function GameView(p: GameViewProps) {
       {showScore && (
         <div className="pg-panel">
           <h3>Scorecard</h3>
-          <Scorecard botIds={seats.filter((x) => x.isBot).map((x) => x.id)} players={players} rounds={rounds} dealerOf={dealerOf} currentRound={stage === 'over' ? -1 : hand.roundIndex} />
+          <Scorecard botIds={seats.filter((x) => x.isBot).map((x) => x.id)} players={players} rounds={rounds} dealerOf={(row) => { const k = counts.indexOf(rounds[row].cards); return k < 0 ? -1 : dealerOf(k); }} currentRound={stage === 'over' ? -1 : rounds.findIndex((r) => r.cards === counts[hand.roundIndex])} />
         </div>
       )}
 
@@ -733,7 +770,7 @@ export function GameView(p: GameViewProps) {
       {stage === 'summary' && (
         <div className="pg-modal" role="dialog" aria-modal="true">
           <div className="pg-modal-card pg-sum-card">
-            <h2>Round {hand.roundIndex + 1} complete</h2>
+            <h2>Round Completed</h2>
             <table className="pg-sum">
               <thead>
                 <tr><th>Player</th><th>Estimate</th><th>Actual</th><th>BONUS</th><th>Round Total</th><th>Grand Total</th></tr>

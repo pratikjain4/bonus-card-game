@@ -50,7 +50,7 @@ export function Scorecard({ players, rounds, dealerOf, currentRound, botIds = []
           {rounds.map((r, i) => {
             const done = Boolean(r.completed);
             return (
-              <tr key={i} className={i === currentRound ? 'is-current' : done ? 'is-done' : ''}>
+              <tr key={i} className={i === currentRound ? 'is-current' : done ? 'is-done' : r.skipped ? 'is-skipped' : ''}>
                 <td className="pg-sc-round">
                   <div className="pg-sc-rcell">
                     <span className="pg-badge">{r.cards}</span>
@@ -59,6 +59,8 @@ export function Scorecard({ players, rounds, dealerOf, currentRound, botIds = []
                     )}
                     {done ? (
                       <span className="pg-sc-status is-done">( Completed )</span>
+                    ) : r.skipped ? (
+                      <span className="pg-sc-status">( Skipped )</span>
                     ) : i === currentRound ? (
                       <span className="pg-sc-status is-live">( In Progress )</span>
                     ) : null}

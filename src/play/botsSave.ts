@@ -12,6 +12,7 @@ export interface SavedBotsGame {
   seats: Seat[];
   botLevel: BotLevel;
   startDealer: number;
+  short?: boolean | 'blind';
   dealNo: number;
   hand: HandState;
   history: HistoryEntry[];

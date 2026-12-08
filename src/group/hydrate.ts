@@ -13,10 +13,8 @@ export const HIDDEN_CARD: Card = { suit: 'S', rank: 2 };
 export function hydrateHand(h: PublicHand, you: number): HandState {
   const hidden = (n: number) => Array.from({ length: n }, () => HIDDEN_CARD);
   const hands: Card[][] = h.sizes.map((size, i) => {
-    if (i === you) return h.blindCards ? hidden(size) : h.mine;
-    const seen = h.blindCards?.[i];
-    // (a spectator is not shown the blind cards either: it gets face-down placeholders, so the table can show who still holds one)
-    if (h.blindCards) return seen && size > 0 ? [seen] : you < 0 ? hidden(size) : [];
+    // in the blind round nobody's card is shown to anybody (the placeholders only say who still holds one)
+    if (i === you || h.blindCards) return h.blindCards ? hidden(size) : h.mine;
     return hidden(size);
   });
   return {

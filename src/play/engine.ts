@@ -35,8 +35,13 @@ export interface HandState {
   tricks: CompletedTrick[];
 }
 
-export function roundCardCounts(playerCount: number): number[] {
-  return buildRoundCardCounts(getStartingCards(playerCount), true);
+/** The card count of every round: the full game, or the short game (5, 4, 3, 2, 1 cards, then the blind round). */
+/** Cards in the first round of the short game. */
+export const SHORT_GAME_CARDS = 5;
+
+export function roundCardCounts(playerCount: number, short: boolean | 'blind' = false): number[] {
+  if (short === 'blind') return [0]; // TEMPORARY: the blind round only, for testing
+  return buildRoundCardCounts(short ? SHORT_GAME_CARDS : getStartingCards(playerCount), true);
 }
 
 /** Number of tricks played (and total tricks that must be won) in a round. */
@@ -214,22 +219,6 @@ function roughExpected(state: HandState, player: number): number {
   return state.hands[player].reduce((sum, c) => sum + Math.min(0.95, winChance(c, state.trump) * k), 0);
 }
 
-/** Blind round: chance that a card drawn from the unseen ones would win, given what the bot can see. */
-function blindWinChance(state: HandState, player: number): number {
-  const n = state.hands.length;
-  const seen = state.hands.flatMap((h, i) => (i === player ? [] : h));
-  const unseen = createDeck().filter((c) => !seen.some((s) => sameCard(s, c)));
-  const leader = (state.dealer + 1) % n;
-  const ledCard = leader === player ? null : state.hands[leader][0];
-  let wins = 0;
-  for (const mine of unseen) {
-    const led = ledCard ? ledCard.suit : mine.suit;
-    if (mine.suit !== led) continue;
-    if (!seen.some((c) => c.suit === led && c.rank > mine.rank)) wins++;
-  }
-  return wins / unseen.length;
-}
-
 /** The "play it sensibly" heuristic: win cheaply when more tricks are wanted, otherwise duck. */
 function heuristicCard(state: HandState, player: number, wantWin: boolean): Card {
   const legal = legalCards(state, player);
@@ -278,8 +267,14 @@ function basicCard(state: HandState, player: number): Card {
 
 // ---- intermediate: sensible estimate and "cheapest winner / highest loser" play
 function intermediateBid(state: HandState, player: number): number {
-  if (state.cards === 0) return nearestLegal(state, player, blindWinChance(state, player) >= 0.5 ? 1 : 0);
-  return nearestLegal(state, player, Math.round(roughExpected(state, player)));
+  // blind round: nobody sees any card, so there is nothing to go on; a 0 pays far more than a 1 is worth, so mostly 0 (now and then a 1, so the wildcard changes hands)
+  if (state.cards === 0) return nearestLegal(state, player, Math.random() < 0.15 ? 1 : 0);
+  // The highest estimate names the wildcard. If this hand could take that role, count on naming its own best suit.
+  const plain = roughExpected(state, player);
+  const highest = Math.max(0, ...state.bids.map((b) => b ?? 0));
+  const withWild = Math.max(...SUITS.map((su) => roughExpected({ ...state, trump: su }, player)));
+  const want = Math.round(withWild) > highest ? plain + 0.3 * (withWild - plain) : plain;
+  return nearestLegal(state, player, Math.round(want));
 }
 
 const intermediateCard = (state: HandState, player: number) => heuristicCard(state, player, needsMore(state, player));
@@ -349,18 +344,18 @@ const SEARCH_MS = 60;
 function expertBid(state: HandState, player: number): number {
   const legal = legalBids(state, player);
   const total = tricksInRound(state.cards);
-  if (state.cards === 0) {
-    const p = blindWinChance(state, player);
-    return legal.reduce((best, b) => {
-      const e = (x: number) => (x === 1 ? p * (calculateRoundScore(1, 1) ?? 0) : (1 - p) * (calculateRoundScore(0, 0) ?? 0) + p * (calculateRoundScore(0, 1) ?? 0));
-      return e(b) > e(best) ? b : best;
-    }, legal[0]);
-  }
+  // blind round: no card is known to anybody, and a 0 is worth much more than the chance of a 1 (the estimate is made blind)
+  if (state.cards === 0) return nearestLegal(state, player, 0);
   const n = state.hands.length;
   const first = (state.dealer + 1) % n;
   const unseen = unseenCards(state, player);
   const voids = state.hands.map(() => new Set<Suit>());
   const dist = new Array(total + 1).fill(0);
+  // An estimate above everybody's so far wins the wildcard: then this bot names its best suit and leads, so play that out too.
+  const distWild = new Array(total + 1).fill(0);
+  const own = state.hands[player];
+  const bestSuit = SUITS.slice().sort((a, b) => own.filter((c) => c.suit === b).reduce((x, c) => x + 1 + c.rank / 14, 0) - own.filter((c) => c.suit === a).reduce((x, c) => x + 1 + c.rank / 14, 0))[0];
+  const highest = Math.max(0, ...state.bids.map((b) => b ?? 0));
   let runs = 0;
   const t0 = performance.now();
   while (runs < 24 || (runs < 160 && performance.now() - t0 < SEARCH_MS)) {
@@ -376,13 +371,15 @@ function expertBid(state: HandState, player: number): number {
       tricksWon: state.hands.map(() => 0),
     };
     dist[playOut(sim, true).tricksWon[player]]++;
+    distWild[playOut({ ...sim, trump: bestSuit, turn: player, leader: player }, true).tricksWon[player]]++;
     runs++;
   }
   let best = legal[0];
   let bestScore = -1;
   for (const b of legal) {
     let e = 0;
-    for (let t = 0; t <= total; t++) e += (dist[t] / runs) * (calculateRoundScore(b, t) ?? 0);
+    const d = b > highest ? distWild : dist;
+    for (let t = 0; t <= total; t++) e += (d[t] / runs) * (calculateRoundScore(b, t) ?? 0);
     if (e > bestScore) {
       bestScore = e;
       best = b;
@@ -429,13 +426,9 @@ function expertCard(state: HandState, player: number): Card {
 /** The bot names a wildcard suit. */
 export function botWildcard(state: HandState, player: number, level: BotLevel = 'intermediate'): Suit {
   if (level === 'basic') return pick(SUITS);
+  // blind round: nobody has seen a card, so there is nothing to base the suit on
+  if (state.cards === 0) return pick(SUITS);
   const own = state.hands[player];
-  if (state.cards === 0) {
-    // blind round: its own card is unknown, so name the suit with the most unseen cards
-    const seen = state.hands.flatMap((h, i) => (i === player ? [] : h));
-    const count = (su: Suit) => createDeck().filter((c) => c.suit === su && !seen.some((x) => sameCard(x, c))).length;
-    return SUITS.slice().sort((a, b) => count(b) - count(a))[0];
-  }
   const holding = (su: Suit) => own.filter((c) => c.suit === su);
   const quality = (su: Suit) => holding(su).reduce((sum, c) => sum + 1 + c.rank / 14, 0);
   const ranked = SUITS.slice().sort((a, b) => quality(b) - quality(a));
@@ -444,19 +437,21 @@ export function botWildcard(state: HandState, player: number, level: BotLevel = 
   const bid = state.bids[player] ?? 0;
   const unseen = unseenCards(state, player);
   const voids = state.hands.map(() => new Set<Suit>());
+  // the chooser has the highest estimate, so it needs tricks: only consider its two strongest suits (a thin suit would rarely deliver)
+  const candidates = bid > 0 ? ranked.slice(0, 2) : SUITS.slice();
   const totals = new Map<Suit, number>(SUITS.map((x) => [x, 0]));
   const first = player; // the wildcard chooser leads
   let runs = 0;
   const t0 = performance.now();
   while (runs < 12 || (runs < 120 && performance.now() - t0 < SEARCH_MS)) {
     const hands = sampleHands(state, player, voids, unseen);
-    for (const su of SUITS) {
+    for (const su of candidates) {
       const sim: HandState = { ...state, hands, trump: su, phase: 'playing', turn: first, leader: first, trick: [], tricks: [], tricksWon: state.hands.map(() => 0) };
       totals.set(su, (totals.get(su) ?? 0) + (calculateRoundScore(bid, playOut(sim, false).tricksWon[player]) ?? 0));
     }
     runs++;
   }
-  return SUITS.slice().sort((a, b) => (totals.get(b) ?? 0) - (totals.get(a) ?? 0) || ranked.indexOf(a) - ranked.indexOf(b))[0];
+  return candidates.slice().sort((a, b) => (totals.get(b) ?? 0) - (totals.get(a) ?? 0) || ranked.indexOf(a) - ranked.indexOf(b))[0];
 }
 
 export function botBid(state: HandState, player: number, level: BotLevel = 'intermediate'): number {

@@ -103,6 +103,8 @@ export interface RoundData {
   cards: number;
   started?: boolean;
   completed?: boolean;
+  /** Not part of this game (the short game, or the blind round only). */
+  skipped?: boolean;
   entries: Record<string, RoundEntry>;
 }
 

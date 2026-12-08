@@ -73,6 +73,8 @@ export interface RoomView {
   /** Counts up with every new game, so the app can reset its animations. */
   gameNo: number;
   startDealer: number;
+  /** True for the short game (5 cards down to the blind round). */
+  short: boolean;
   history: HistoryEntry[];
   hand: PublicHand | null;
   /** When the round summary moves on by itself (ms since the epoch), or null. */
@@ -98,6 +100,7 @@ export interface HelloMsg {
 export type ClientMsg =
   | { t: 'addBot'; level: BotLevel }
   | { t: 'kick'; id: string } // host: removes a player from the lobby, or hands a disconnected player's seat to a bot mid-game
+  | { t: 'length'; short: boolean } // host, in the lobby: full game or the short one
   | { t: 'start' }
   | { t: 'bid'; n: number }
   | { t: 'wild'; suit: Suit }

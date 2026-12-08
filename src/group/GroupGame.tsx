@@ -412,6 +412,7 @@ function SpectatorTable({ view, onLeave, onHome }: { view: RoomView; onLeave: ()
       hand={hand}
       history={view.history}
       startDealer={view.startDealer}
+      short={view.short}
       gameNo={view.gameNo}
       subtitle={`Room ${view.code} • ${seats.length} players • Spectator Mode`}
       footerNote="Spectator Mode · cards in hand are never shown"
@@ -604,17 +605,24 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
                 <button className="pg-btn small" onClick={() => room.send({ t: 'addBot', level: botLevel })}><Bot size={14} /> Add a bot</button>
               </div>
             )}
+            <div className="gp-addbot">
+              <span>Game length</span>
+              <div className="pg-seg">
+                <button className={!view.short ? 'active' : ''} onClick={() => room.send({ t: 'length', short: false })}>Full game</button>
+                <button className={view.short ? 'active' : ''} onClick={() => room.send({ t: 'length', short: true })}>Short game</button>
+              </div>
+            </div>
             <div className="pg-actions gp-stack">
               <button className="pg-btn primary" disabled={!enough} onClick={() => room.send({ t: 'start' })}>
                 Start game
               </button>
             </div>
             <p className="pg-hint">
-              {enough ? `${count} players: the first round has ${Math.floor(52 / count)} cards each.` : `You need at least ${MIN_ROOM_PLAYERS} players to start: ${MIN_ROOM_PLAYERS - count} more (friends or bots).`}
+              {enough ? `${count} players: the first round has ${view.short ? 5 : Math.floor(52 / count)} cards each.` : `You need at least ${MIN_ROOM_PLAYERS} players to start: ${MIN_ROOM_PLAYERS - count} more (friends or bots).`}
             </p>
           </>
         ) : (
-          <p className="gp-waiting"><span className="gp-dots" aria-hidden="true" />Waiting for {host?.name ?? 'the host'} to start the game…</p>
+          <p className="gp-waiting"><span className="gp-dots" aria-hidden="true" />{view.short ? 'Short game. ' : ''}Waiting for {host?.name ?? 'the host'} to start the game…</p>
         )}
         <HowToPlay />
       </div>
@@ -656,6 +664,7 @@ function GroupTable({ view, room, onLeave }: { view: RoomView; room: RoomClient;
       hand={hand}
       history={view.history}
       startDealer={view.startDealer}
+      short={view.short}
       gameNo={view.gameNo}
       subtitle={`Room ${view.code} • ${seats.length} players${view.watching > 0 ? ` • ${view.watching} spectating` : ''}`}
       footerNote="Group game · you only ever see your own cards"

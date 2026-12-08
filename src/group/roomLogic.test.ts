@@ -195,16 +195,15 @@ describe('what each player may see', () => {
     expect(legalBids(hand, 1)).toEqual(legalBids(started.hand!, 1));
   });
 
-  it('in the blind round shows everyone else’s card but not your own', () => {
+  it('in the blind round nobody is shown any card, not even the others’', () => {
     let room = started;
     room = { ...room, hand: { ...room.hand!, roundIndex: 13, cards: 0, hands: [[{ suit: 'S', rank: 14 }], [{ suit: 'H', rank: 9 }], [{ suit: 'C', rank: 3 }], [{ suit: 'D', rank: 5 }]] } };
     const view = viewFor(room, 'p2', NOBODY);
     expect(view.hand!.mine).toEqual([]);
-    expect(view.hand!.blindCards).toEqual([{ suit: 'S', rank: 14 }, { suit: 'H', rank: 9 }, null, { suit: 'D', rank: 5 }]);
-    expect(JSON.stringify(view)).not.toContain('"rank":3');
+    expect(view.hand!.blindCards).toEqual([null, null, null, null]);
+    expect(JSON.stringify(view.hand)).not.toMatch(/"rank":(14|9|3|5)/);
     const hand = hydrateHand(view.hand!, view.you);
-    expect(hand.hands[2]).toHaveLength(1);
-    expect(hand.hands[0]).toEqual([{ suit: 'S', rank: 14 }]);
+    expect(hand.hands.map((h) => h.length)).toEqual([1, 1, 1, 1]); // only who still holds a card is known
   });
 });
 
@@ -308,5 +307,27 @@ describe('leaving and dropping out', () => {
     expect(lobby.stage).toBe('lobby');
     expect(lobby.hand).toBeNull();
     expect(must(applyAction(lobby, 'p0', { t: 'start' }, ctxAt(3))).gameNo).toBe(started.gameNo + 1);
+  });
+});
+
+describe('short game', () => {
+  it('has 5, 4, 3, 2, 1 cards and then the blind round', () => {
+    expect(roundCardCounts(4, true)).toEqual([5, 4, 3, 2, 1, 0]);
+    expect(roundCardCounts(4)[0]).toBe(13);
+    expect(roundCardCounts(7, true)).toEqual([5, 4, 3, 2, 1, 0]);
+  });
+
+  it('only the host can pick it, and only in the lobby; it then deals 5 cards and ends after the blind round', () => {
+    const lobby = lobbyWith(['Ann', 'Bo', 'Cy', 'Di']);
+    const guest = lobby.seats[1].id;
+    expect(applyAction(lobby, guest, { t: 'length', short: true }, ctxAt(1)).ok).toBe(false);
+    let room = must(applyAction(lobby, lobby.hostId, { t: 'length', short: true }, ctxAt(1)));
+    expect(viewFor(room, lobby.hostId, NOBODY).short).toBe(true);
+    room = must(applyAction(room, room.hostId, { t: 'start' }, ctxAt(2)));
+    expect(room.hand!.cards).toBe(5);
+    expect(applyAction(room, room.hostId, { t: 'length', short: false }, ctxAt(3)).ok).toBe(false);
+    const end = playToTheEnd(room);
+    expect(end.stage).toBe('over');
+    expect(end.history.length).toBe(6); // 5, 4, 3, 2, 1 cards and the blind round
   });
 });
