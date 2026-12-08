@@ -79,6 +79,8 @@ export interface RoomView {
   hand: PublicHand | null;
   /** When the round summary moves on by itself (ms since the epoch), or null. */
   autoNextAt: number | null;
+  /** While a real player is to estimate / pick the wildcard / play: ms left before a random legal move is made for them. Otherwise null. */
+  turnLeftMs: number | null;
   /** How many big-screen viewers (spectators) are connected. */
   watching: number;
 }

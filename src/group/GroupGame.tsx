@@ -418,11 +418,13 @@ function SpectatorTable({ view, onLeave, onHome }: { view: RoomView; onLeave: ()
     () => view.seats.map((s) => ({ id: s.id, name: s.name, color: s.color, isMe: false, isBot: s.bot !== null, offline: s.bot === null && !s.connected })),
     [view.seats],
   );
+  const turnDeadline = useMemo(() => (view.turnLeftMs === null ? null : Date.now() + view.turnLeftMs), [view]);
   if (!hand || view.stage === 'lobby') return null;
   const noop = () => {};
   return (
     <GameView
       key={view.gameNo}
+      turnDeadline={turnDeadline}
       spectator
       seats={seats}
       me={-1}
@@ -705,6 +707,8 @@ function GroupTable({ view, room, onLeave }: { view: RoomView; room: RoomClient;
     () => view.seats.map((s, i) => ({ id: s.id, name: s.name, color: s.color, isMe: i === me, isBot: s.bot !== null, offline: s.bot === null && !s.connected })),
     [view.seats, me],
   );
+  // the server says how long is left; counting from the moment this view arrived keeps the two clocks from having to agree
+  const turnDeadline = useMemo(() => (view.turnLeftMs === null ? null : Date.now() + view.turnLeftMs), [view]);
   if (!hand || view.stage === 'lobby' || !self) return null;
   const blind = hand.cards === 0;
 
@@ -721,6 +725,7 @@ function GroupTable({ view, room, onLeave }: { view: RoomView; room: RoomClient;
       gameNo={view.gameNo}
       subtitle={`Room ${view.code} • ${seats.length} players${view.watching > 0 ? ` • ${view.watching} spectating` : ''}`}
       footerNote="Group game · you only ever see your own cards"
+      turnDeadline={turnDeadline}
       onBid={(n) => room.send({ t: 'bid', n })}
       onWildcard={(suit) => room.send({ t: 'wild', suit })}
       onPlay={(card) => room.send({ t: 'play', card: blind ? null : card })}

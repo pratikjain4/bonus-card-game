@@ -76,6 +76,10 @@ export const TRICK_SHOW = 3350;
 /** The app announces the wildcard for ~3 s before the first card of a round may be played. */
 export const FIRST_PLAY_EXTRA = 3000;
 export const ROUND_DONE = 700;
+/** A real player who has not estimated / picked the wildcard / played a card this long after it became their turn gets a random legal move made for them. */
+export const HUMAN_TURN_LIMIT = 30_000;
+/** The app shows the countdown only for the last part of that time. */
+export const COUNTDOWN_SHOWN = 10_000;
 /** The round summary moves on by itself after this long if the host does not press Next. */
 export const SUMMARY_AUTO = 60_000;
 /** A room nobody is connected to is thrown away after this long. */
@@ -345,13 +349,13 @@ export function nextDelay(room: RoomState, rng: Rng): number | null {
   switch (h.phase) {
     case 'bidding':
       // the round banner plays first on every screen, so the first estimate of a round waits for it
-      return isBotSeat(room, h.turn) ? BID_THINK + (h.bids.every((b) => b === null) ? ROUND_INTRO : 0) : null;
+      return (isBotSeat(room, h.turn) ? BID_THINK : HUMAN_TURN_LIMIT) + (h.bids.every((b) => b === null) ? ROUND_INTRO : 0);
     case 'wildcard':
-      return isBotSeat(room, h.turn) ? WILD_THINK : null;
+      return isBotSeat(room, h.turn) ? WILD_THINK : HUMAN_TURN_LIMIT;
     case 'playing': {
       if (isTrickComplete(h)) return TRICK_SHOW;
-      if (!isBotSeat(room, h.turn)) return null;
       const opening = h.tricks.length === 0 && h.trick.length === 0;
+      if (!isBotSeat(room, h.turn)) return (opening ? FIRST_PLAY_EXTRA : 0) + HUMAN_TURN_LIMIT;
       return (opening ? FIRST_PLAY_EXTRA : 0) + botThinkTime(h, h.turn, rng);
     }
     case 'done':
@@ -366,6 +370,8 @@ export function schedule(room: RoomState, ctx: Pick<Ctx, 'now' | 'rng'>): RoomSt
 }
 
 /** Does the one automatic thing the room was waiting to do (it is only called once `due` has passed). */
+const randomOf = <T,>(items: readonly T[], rng: Rng): T => items[Math.min(items.length - 1, Math.floor(rng() * items.length))];
+
 export function step(room: RoomState, ctx: Pick<Ctx, 'now' | 'rng'>): RoomState {
   const h = room.hand;
   let next = room;
@@ -377,14 +383,17 @@ export function step(room: RoomState, ctx: Pick<Ctx, 'now' | 'rng'>): RoomState 
     switch (h.phase) {
       case 'bidding':
         if (isBotSeat(room, who)) next = { ...room, hand: placeBid(h, who, safely(() => botBid(h, who, level), () => legalBids(h, who)[0])) };
+        else next = { ...room, hand: placeBid(h, who, randomOf(legalBids(h, who), ctx.rng)) }; // a person ran out of time
         break;
       case 'wildcard':
         if (isBotSeat(room, who)) next = { ...room, hand: chooseWildcard(h, who, safely(() => botWildcard(h, who, level), () => SUITS[0])) };
+        else next = { ...room, hand: chooseWildcard(h, who, randomOf(SUITS, ctx.rng)) };
         break;
       case 'playing':
         if (isTrickComplete(h)) next = { ...room, hand: resolveTrick(h) };
         else if (isBotSeat(room, who))
           next = { ...room, hand: playCard(h, who, safely(() => botCard(h, who, level), () => legalCards(h, who)[0])) };
+        else next = { ...room, hand: playCard(h, who, randomOf(legalCards(h, who), ctx.rng)) };
         break;
       case 'done':
         next = {
@@ -431,7 +440,16 @@ function publicHand(h: HandState, you: number): PublicHand {
   };
 }
 
-export function viewFor(room: RoomState, seatId: string, online: ReadonlySet<string>, watching = 0): RoomView {
+/** How long (ms) until a real player's turn is played for them, or null when it is nobody's turn / a bot's turn. */
+function personsTurnEndsIn(room: RoomState, now: number): number | null {
+  const h = room.hand;
+  if (room.stage !== 'playing' || !h || room.due === null) return null;
+  const waiting = h.phase === 'bidding' || h.phase === 'wildcard' || (h.phase === 'playing' && !isTrickComplete(h));
+  if (!waiting || isBotSeat(room, h.turn)) return null;
+  return Math.max(0, room.due - now);
+}
+
+export function viewFor(room: RoomState, seatId: string, online: ReadonlySet<string>, watching = 0, now = Date.now()): RoomView {
   const you = room.seats.findIndex((s) => s.id === seatId);
   return {
     code: room.code,
@@ -451,6 +469,7 @@ export function viewFor(room: RoomState, seatId: string, online: ReadonlySet<str
     history: room.history,
     hand: room.hand ? publicHand(room.hand, you) : null,
     autoNextAt: room.stage === 'summary' ? room.due : null,
+    turnLeftMs: personsTurnEndsIn(room, now),
     watching,
   };
 }

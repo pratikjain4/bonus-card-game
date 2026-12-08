@@ -10,6 +10,7 @@ import {
   applyAction,
   createRoom,
   isAbandoned,
+  HUMAN_TURN_LIMIT,
   nextDelay,
   removePerson,
   sanitizeName,
@@ -82,6 +83,45 @@ function playToTheEnd(start: RoomState, rng = seeded(3)): RoomState {
   }
   return room;
 }
+
+describe('a person who runs out of time', () => {
+  // four people, nobody ever answers: whenever the timer runs out the room makes a random LEGAL move for them
+  it('gets a 30 s limit on every turn, a random legal move, and the view says how long is left', () => {
+    const lobby = lobbyWith(['Ann', 'Bo', 'Cy', 'Di']);
+    let room = must(applyAction(lobby, lobby.hostId, { t: 'start' }, ctxAt(1)));
+    const rng = seeded(5);
+    let moves = 0;
+    let t = 1000;
+    const seen = { bid: 0, wild: 0, play: 0 };
+    while (room.stage === 'playing' && moves < 600) {
+      const h = room.hand as HandState;
+      const delay = nextDelay(room, rng) as number;
+      const waitingOnPerson = !(h.phase === 'playing' && h.trick.length === room.seats.length) && h.phase !== 'done' && room.seats[h.turn].bot === null;
+      if (waitingOnPerson) {
+        expect(delay).toBeGreaterThanOrEqual(HUMAN_TURN_LIMIT);
+        const scheduled = { ...room, due: t + delay };
+        expect(viewFor(scheduled, scheduled.seats[h.turn].id, NOBODY, 0, t).turnLeftMs).toBe(delay);
+        seen[h.phase === 'bidding' ? 'bid' : h.phase === 'wildcard' ? 'wild' : 'play']++;
+      }
+      t += delay;
+      room = step(room, { now: t, rng });
+      moves++;
+    }
+    expect(room.stage === 'over' || room.stage === 'summary').toBe(true);
+    expect(seen.bid).toBeGreaterThan(0);
+    expect(seen.wild).toBeGreaterThan(0);
+    expect(seen.play).toBeGreaterThan(0);
+  });
+
+  it('shows no countdown on a bot turn or between tricks', () => {
+    const lobby = lobbyWith(['Ann'], 3);
+    const room = must(applyAction(lobby, lobby.hostId, { t: 'start' }, ctxAt(1)));
+    const h = room.hand as HandState;
+    const onBot = room.seats[h.turn].bot !== null;
+    const v = viewFor({ ...room, due: 5000 }, room.hostId, NOBODY, 0, 1000);
+    expect(v.turnLeftMs === null).toBe(onBot);
+  });
+});
 
 describe('player names', () => {
   it('never offers a bot name longer than 8 characters, and shortens duplicates to fit', () => {

@@ -45,6 +45,8 @@ export interface ConfirmText {
 }
 
 export interface GameViewProps {
+  /** Group games: when (ms since the epoch, on this device's clock) a random move is made for the person whose turn it is; the last 10 s are counted down. */
+  turnDeadline?: number | null;
   seats: Seat[];
   /** Index of the person looking at the screen. */
   me: number;
@@ -399,6 +401,20 @@ export function GameView(p: GameViewProps) {
     return () => window.clearTimeout(id);
   }, [waitTurnKey]);
   const waitText = waitFor && waitShown === waitTurnKey ? waitFor : '';
+
+  // the auto-play countdown: only the last 10 s are shown, the last 3 flash
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!p.turnDeadline) return;
+    setClock(Date.now());
+    const id = window.setInterval(() => setClock(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [p.turnDeadline]);
+  const msLeft = p.turnDeadline ? p.turnDeadline - clock : null;
+  const countdown =
+    stage === 'playing' && !intro && msLeft !== null && msLeft > 0 && msLeft <= 10_000 && seats[hand.turn]
+      ? { secs: Math.ceil(msLeft / 1000), urgent: msLeft <= 3_000, who: seats[hand.turn] }
+      : null;
 
   const gatherDelta = useRef(new Map<HTMLElement, { dx: number; dy: number }>());
   // the other cards of a finished trick slide under the winner's card, then the stack flies up to the winner's name
@@ -755,6 +771,12 @@ export function GameView(p: GameViewProps) {
       </div>
       )}
       {!humanBids && <div className={`pg-status ${humanPlays ? 'is-you' : ''}`}>{status}</div>}
+      {countdown && (
+        <div className={`pg-autoplay ${countdown.urgent ? 'is-urgent' : ''}`} role="timer" aria-live="off">
+          <span className="pg-autoplay-bar" style={{ width: `${Math.max(0, Math.min(100, (msLeft! / 10_000) * 100))}%` }} />
+          <b>{countdown.who.isMe ? 'Auto-play' : `Auto-play for ${countdown.who.name}`} in {countdown.secs}</b>
+        </div>
+      )}
       {stuckOn !== null && p.onReplaceWithBot && (
         <div className="pg-stuck">
           <span>{seats[stuckOn].name} has lost their connection.</span>
