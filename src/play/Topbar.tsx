@@ -22,7 +22,7 @@ export function SoundButton() {
       }}
       aria-label={soundOn ? 'Mute sounds' : 'Turn sound on'}
       aria-pressed={soundOn}
-      title={soundOn ? 'Sound on (click to mute)' : 'Sound off (click to turn on)'}
+      title={soundOn ? 'Sound and vibration on (click to mute)' : 'Sound and vibration off (click to turn on)'}
     >
       <span className={`theme-icon-wrap sound-icon-wrap ${soundOn ? 'is-on' : 'is-off'}`} aria-hidden="true">
         <Volume2 size={16} className={`theme-icon sound-on-icon ${soundOn ? 'is-visible' : ''}`} />

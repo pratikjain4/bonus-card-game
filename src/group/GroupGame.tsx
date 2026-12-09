@@ -284,12 +284,22 @@ export function GroupRoom({
       ) : (
         <GroupTable view={room.view} room={room} onLeave={leave} />
       )}
-      {room.status === 'reconnecting' && (
-        <div className="gp-banner" role="status"><WifiOff size={16} /> Connection lost — reconnecting…</div>
-      )}
+      <ReconnectStrip show={room.status === 'reconnecting'} />
       {room.notice && <div className="gp-toast" role="alert">{room.notice}</div>}
     </>
   );
+}
+
+/** A small "Reconnecting…" strip. It waits 1.5 s before appearing, so a quick blip is not even noticed. */
+function ReconnectStrip({ show }: { show: boolean }) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (!show) { setLate(false); return; }
+    const t = window.setTimeout(() => setLate(true), 1500);
+    return () => window.clearTimeout(t);
+  }, [show]);
+  if (!show || !late) return null;
+  return <div className="gp-banner" role="status"><WifiOff size={16} /> Reconnecting…</div>;
 }
 
 /** "No such room": counts down from a few seconds, stays a moment at 0, then goes back to the Group Play screen. */
@@ -368,9 +378,7 @@ export function SpectatorRoom({
       ) : (
         <SpectatorTable view={room.view} onLeave={onBack} onHome={onHome} />
       )}
-      {room.status === 'reconnecting' && (
-        <div className="gp-banner" role="status"><WifiOff size={16} /> Connection lost — reconnecting…</div>
-      )}
+      <ReconnectStrip show={room.status === 'reconnecting'} />
     </>
   );
 }

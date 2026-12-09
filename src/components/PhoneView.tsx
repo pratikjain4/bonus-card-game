@@ -900,7 +900,7 @@ export function PhoneView({
             <div className="ph-menu-buttons">
               <button type="button" className="ph-btn" onClick={onToggleSound}>
                 {soundOn ? <Volume2 size={16} /> : <VolumeX size={16} />}
-                Sound {soundOn ? 'on' : 'off'}
+                Sound & vibration {soundOn ? 'on' : 'off'}
               </button>
               <button type="button" className="ph-btn" onClick={onToggleDark}>
                 {darkMode ? <Sun size={16} /> : <Moon size={16} />}

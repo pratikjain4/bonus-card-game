@@ -136,13 +136,13 @@ export function useRoom(code: string, name: string | null, spectator = false): R
       };
     };
 
-    // every 20 s: ping (answered without waking the room up) and drop a connection that has gone silent
+    // every 10 s: ping (answered without waking the room up) and drop a connection that has gone silent
     watchdog = window.setInterval(() => {
       const ws = wsRef.current;
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
-      if (Date.now() - lastHeard > 55_000) ws.close();
+      if (Date.now() - lastHeard > 25_000) ws.close(); // a phone that lost signal often never sees the close
       else ws.send('ping');
-    }, 20_000);
+    }, 10_000);
 
     // coming back to the tab (or the network) should not wait for the next retry
     const wake = () => {
@@ -155,8 +155,15 @@ export function useRoom(code: string, name: string | null, spectator = false): R
         ws.send('ping');
       }
     };
+    // the phone says it has no network: show "Reconnecting…" at once, and retry the moment it is back
+    const lost = () => {
+      if (stopped || !seenView) return;
+      setStatus('reconnecting');
+      wsRef.current?.close();
+    };
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('online', wake);
+    window.addEventListener('offline', lost);
 
     connect();
     return () => {
@@ -165,6 +172,7 @@ export function useRoom(code: string, name: string | null, spectator = false): R
       window.clearInterval(watchdog);
       document.removeEventListener('visibilitychange', wake);
       window.removeEventListener('online', wake);
+      window.removeEventListener('offline', lost);
       wsRef.current?.close();
       wsRef.current = null;
     };

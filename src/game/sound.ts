@@ -182,8 +182,9 @@ export function playWildWin() {
   [740, 988, 1319, 1760].forEach((f, i) => tone(audio, f, t + 0.22 + i * 0.07, 0.28, 'triangle', 0.09));
 }
 
-/** A short buzz on phones (where the browser allows it): it is your turn. Not tied to the speaker button, so it works on silent. */
+/** A short buzz on phones (where the browser allows it). It follows the speaker button: sound off also means no vibration. */
 export function buzz(ms = 35) {
+  if (!enabled) return;
   try {
     if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(ms);
   } catch {
