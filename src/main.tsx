@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from 'react';
+import { StrictMode, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './index.css';
 import App from './App.tsx';
@@ -49,9 +49,30 @@ function Root() {
   const [route, setRoute] = useState<Route>(routeFromPath);
   const [notice, setNotice] = useState<string | null>(null); // a short pop-up shown over whatever screen is up
 
+  // Each history entry remembers how many screens deep it is (0 = the first page of this visit), so that
+  // going Home can rewind to that first entry: Back from Home then leaves the site instead of reopening old games.
+  const goingHome = useRef(false);
+  useEffect(() => {
+    if (typeof window.history.state?.depth === 'number') return;
+    if (route.name === 'home') { window.history.replaceState({ depth: 0 }, ''); return; }
+    // opened straight on an inner page (a shared room link, a bookmark): put Home underneath it, so Back goes Home first
+    const here = window.location.pathname + window.location.search;
+    window.history.replaceState({ depth: 0 }, '', '/');
+    window.history.pushState({ depth: 1 }, '', here);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // the browser's back / forward buttons move between the screens
   useEffect(() => {
-    const sync = () => setRoute(routeFromPath());
+    const sync = () => {
+      if (goingHome.current) {
+        goingHome.current = false;
+        window.history.replaceState({ depth: 0 }, '', '/');
+        setRoute({ name: 'home' });
+        return;
+      }
+      setRoute(routeFromPath());
+    };
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
   }, []);
@@ -68,8 +89,14 @@ function Root() {
 
   const go = (next: Route, replace = false) => {
     const url = pathOf(next);
-    if (replace) window.history.replaceState(null, '', url);
-    else window.history.pushState(null, '', url);
+    const depth: number = window.history.state?.depth ?? 0;
+    if (next.name === 'home' && depth > 0) {
+      goingHome.current = true; // rewind to the first entry, then turn it into the home page (see sync above)
+      window.history.go(-depth);
+      return;
+    }
+    if (replace) window.history.replaceState({ depth }, '', url);
+    else window.history.pushState({ depth: depth + 1 }, '', url);
     setRoute(next);
   };
 

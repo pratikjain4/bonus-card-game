@@ -5,10 +5,12 @@ import { SuitIcon } from './SuitIcon';
 import type { Card, Suit } from './cards';
 
 const SEEN_KEY = 'bonus-howitworks-seen';
+// Shown once per calendar day (local time): we store today's date and compare.
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 export const hasSeenHowItWorks = () => {
-  try { return localStorage.getItem(SEEN_KEY) === '1'; } catch { return true; }
+  try { const v = localStorage.getItem(SEEN_KEY); return v === today(); } catch { return true; }
 };
-const markSeen = () => { try { localStorage.setItem(SEEN_KEY, '1'); } catch { /* private mode: it just shows again */ } };
+const markSeen = () => { try { localStorage.setItem(SEEN_KEY, today()); } catch { /* private mode: it just shows again */ } };
 
 const HAND: Card[] = [
   { suit: 'S', rank: 14 }, { suit: 'H', rank: 13 }, { suit: 'H', rank: 9 }, { suit: 'C', rank: 7 }, { suit: 'D', rank: 4 },
