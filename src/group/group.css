@@ -196,3 +196,21 @@
 .gp-invite-main .gp-invite-btns { margin-top: 0; }
 /* no box around the room code any more: just blue text after the title */
 .gp-room-chip { border: 0; background: none; padding: 0; border-radius: 0; font-size: .85em; }
+
+/* the QR scanner: full-screen camera */
+.gp-scan { position: fixed; inset: 0; z-index: 200; background: #0b1220; color: #fff; display: flex; flex-direction: column; align-items: center; }
+.gp-scan-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gp-scan-bar { position: relative; z-index: 2; width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: linear-gradient(rgba(0,0,0,.55), transparent); }
+.gp-scan-x { width: 38px; height: 38px; border-radius: 50%; border: 0; background: rgba(255,255,255,.2); color: #fff; display: grid; place-items: center; cursor: pointer; }
+.gp-scan-frame { position: absolute; z-index: 2; left: 50%; top: 44%; width: min(62vw, 260px); aspect-ratio: 1; transform: translate(-50%, -50%); box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .45); border-radius: 14px; }
+.gp-scan-frame i { position: absolute; width: 36px; height: 36px; border: 4px solid #fff; }
+.gp-scan-frame i:nth-child(1) { top: 0; left: 0; border-right: 0; border-bottom: 0; border-radius: 14px 0 0 0; }
+.gp-scan-frame i:nth-child(2) { top: 0; right: 0; border-left: 0; border-bottom: 0; border-radius: 0 14px 0 0; }
+.gp-scan-frame i:nth-child(3) { bottom: 0; left: 0; border-right: 0; border-top: 0; border-radius: 0 0 0 14px; }
+.gp-scan-frame i:nth-child(4) { bottom: 0; right: 0; border-left: 0; border-top: 0; border-radius: 0 0 14px 0; }
+.gp-scan-frame u { position: absolute; left: 8px; right: 8px; top: 12%; height: 3px; background: #60a5fa; box-shadow: 0 0 12px #60a5fa; animation: gpScanLine 1.8s ease-in-out infinite alternate; }
+@keyframes gpScanLine { to { top: 88%; } }
+.gp-scan-msg { position: absolute; z-index: 2; left: 16px; right: 16px; top: calc(44% + min(31vw, 130px) + 18px); text-align: center; font-weight: 700; text-shadow: 0 1px 4px rgba(0,0,0,.7); margin: 0; }
+.gp-scan-foot { position: absolute; z-index: 2; left: 16px; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; max-width: 420px; margin: 0 auto; }
+.gp-scan-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.18); color: #fff; font: inherit; font-weight: 800; cursor: pointer; backdrop-filter: blur(6px); }
+@media (prefers-reduced-motion: reduce) { .gp-scan-frame u { animation: none; } }

@@ -15,6 +15,7 @@
     "install:server": "npm --prefix server install"
   },
   "dependencies": {
+    "jsqr": "^1.4.0",
     "lucide-react": "^0.511.0",
     "qrcode-generator": "^2.0.4",
     "react": "^19.1.0",

@@ -684,3 +684,7 @@ html.pg-refresh-ok.pg-refresh-ok body {
 .pg-autoplay:not(.is-thin) .pg-autoplay-bar { background: hsl(var(--h, 38) 95% calc(74% - var(--u, 0) * 12%)); opacity: 1; }
 .pg-autoplay.is-urgent { animation: pgAutoPulse .7s ease-in-out infinite; }
 @keyframes pgAutoPulse { 50% { opacity: .8; } }
+
+/* game over: a clear gap between the standings and the three buttons */
+.pg-over .pg-standings { margin-bottom: 44px; }
+.pg-over .pg-actions { margin-top: 6px; }

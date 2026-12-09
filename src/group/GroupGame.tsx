@@ -2,7 +2,8 @@
 // this file is the lobby, the "create / join a room" screens, and the adapter that feeds the shared table (GameView).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { QrCode } from './QrCode';
-import { Bot, Check, Copy, Crown, LogOut, Share2, Tv, UserMinus, WifiOff } from 'lucide-react';
+import { QrScanner, cameraAvailable } from './QrScanner';
+import { Bot, Camera, Check, Copy, Crown, LogOut, Share2, Tv, UserMinus, WifiOff } from 'lucide-react';
 import { useAllowPullToRefresh } from '../play/usePullToRefresh';
 import { useWakeLock } from '../game/useWakeLock';
 import { setSoundEnabled } from '../game/sound';
@@ -59,6 +60,8 @@ export function GroupHome({ onRoom, onWatch, onBack }: { onRoom: (code: string) 
   const [code, setCode] = useState('');
   const [mode, setMode] = useState<'join' | 'create' | 'watch'>('join');
   const [busy, setBusy] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [found, setFound] = useState(''); // a room code that was scanned while no name was typed yet
   const [error, setError] = useState(() => {
     const gone = sessionStorage.getItem(GONE_KEY) ?? '';
     sessionStorage.removeItem(GONE_KEY);
@@ -138,6 +141,17 @@ export function GroupHome({ onRoom, onWatch, onBack }: { onRoom: (code: string) 
   return (
     <div className="pg-root">
       <Topbar subtitle="Group Play" onBrand={onBack} />
+      {scanning && (
+        <QrScanner
+          onClose={() => setScanning(false)}
+          onCode={(c) => {
+            setScanning(false);
+            setCode(c);
+            if (name.trim()) enter(c); // a name is already typed: straight into the room
+            else setFound(c);
+          }}
+        />
+      )}
       <div className="pg-setup gp-home">
         <h1>Group Play</h1>
         {!SERVER_URL ? (
@@ -154,10 +168,18 @@ export function GroupHome({ onRoom, onWatch, onBack }: { onRoom: (code: string) 
               <div className={`gp-panel ${mode === 'join' ? 'on' : ''}`} inert={mode !== 'join'}>
                 {nameField}
                 {codeField}
-                <p className="pg-hint">Got a link? Just open it, no code needed.</p>
+                <p className="pg-hint">{found ? `Room ${found} found: type your name, then press Join room.` : 'Got a link? Just open it, no code needed.'}</p>
                 <div className="pg-actions gp-stack">
                   <button className="pg-btn primary" disabled={!name.trim() || !code.trim()} onClick={join}>Join room</button>
                 </div>
+                {cameraAvailable() && (
+                  <>
+                    <div className="gp-or">or</div>
+                    <div className="pg-actions gp-stack">
+                      <button className="pg-btn" onClick={() => { setError(''); setFound(''); setScanning(true); }}><Camera size={16} /> Scan QR code</button>
+                    </div>
+                  </>
+                )}
               </div>
               <div className={`gp-panel ${mode === 'create' ? 'on' : ''}`} inert={mode !== 'create'}>
                 {nameField}
@@ -751,6 +773,7 @@ function GroupTable({ view, room, onLeave }: { view: RoomView; room: RoomClient;
       onPlayAgain={isHost ? () => room.send({ t: 'again' }) : undefined}
       overBefore={isHost ? [{ label: 'Waiting room', onClick: () => room.send({ t: 'toLobby' }) }] : []}
       overAfter={[{ label: isHost ? 'Delete room' : 'Leave room', onClick: () => onLeave('home') }]}
+      overBackConfirm={isHost ? HOST_LEAVE_CONFIRM : undefined}
       overNote={isHost ? undefined : `Waiting for ${host?.name ?? 'the host'} to start another game…`}
       onReplaceWithBot={isHost ? (i) => room.send({ t: 'kick', id: view.seats[i].id }) : undefined}
     />

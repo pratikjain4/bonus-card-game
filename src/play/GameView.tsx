@@ -86,6 +86,8 @@ export interface GameViewProps {
   onPlayAgain?: () => void;
   overBefore?: { label: string; onClick: () => void }[];
   overAfter?: { label: string; onClick: () => void }[];
+  /** Asks first when the game-over "Back" button would do something big (the host deleting the room). */
+  overBackConfirm?: ConfirmText;
   overNote?: string;
 
   /** Group games: lets the host hand a dropped player's seat to a bot. */
@@ -116,7 +118,7 @@ export function GameView(p: GameViewProps) {
   const [sweeping, setSweeping] = useState<number | null>(null);
   const [gatherTo, setGatherTo] = useState<number | null>(null); // seat whose card the other cards slide under
   const [showScore, setShowScore] = useState(false);
-  const [confirm, setConfirm] = useState<'home' | 'new' | 'quit' | null>(null);
+  const [confirm, setConfirm] = useState<'home' | 'new' | 'quit' | 'back' | null>(null);
   // Back (browser button or phone gesture) during a game asks "leave the game?" like the Home / Quit buttons do
   const backGuarded = stage === 'playing' || stage === 'summary';
   useWakeLock(backGuarded); // the phone's screen stays on while the game is on screen
@@ -587,13 +589,14 @@ export function GameView(p: GameViewProps) {
   };
 
   const lastRound = hand.roundIndex >= counts.length - 1;
-  const confirmText = confirm === 'home' ? p.homeConfirm : confirm === 'new' ? p.newGameConfirm : confirm === 'quit' ? p.quitConfirm : undefined;
+  const confirmText = confirm === 'home' ? p.homeConfirm : confirm === 'new' ? p.newGameConfirm : confirm === 'quit' ? p.quitConfirm : confirm === 'back' ? p.overBackConfirm : undefined;
   const runConfirmed = () => {
     const which = confirm;
     setConfirm(null);
     if (which === 'home') p.onHome();
     else if (which === 'new') p.onNewGame?.();
     else if (which === 'quit') p.onQuit();
+    else if (which === 'back') p.overAfter?.[0]?.onClick();
   };
 
   const myName = (s: Seat) => (s.isMe ? (s.name.toLowerCase() === 'you' ? 'You' : `${s.name} ( You )`) : s.name);
@@ -941,7 +944,7 @@ export function GameView(p: GameViewProps) {
                     <span className="pg-place">{tier ? ['🥇', '🥈', '🥉'][['gold', 'silver', 'bronze'].indexOf(tier)] : ordinal(k)}</span>
                     <span className="pg-dot" style={{ background: x.s.color }} />
                     <span className="pg-pname">{myName(x.s)}</span>
-                    <small>{x.hits} exact</small>
+                    <small>{x.hits} bonus</small>
                     <b>{x.total}</b>
                   </li>
                 );
@@ -950,15 +953,12 @@ export function GameView(p: GameViewProps) {
             {p.overNote && <p className="pg-wait">{p.overNote}</p>}
             <div className="pg-actions">
               {p.onPlayAgain && (
-                <button className="pg-btn primary" onClick={p.onPlayAgain}>Play again</button>
+                <button className="pg-btn primary" onClick={p.onPlayAgain}>Play Again</button>
               )}
-              {p.overBefore?.map((b) => (
-                <button key={b.label} className="pg-btn" onClick={b.onClick}>{b.label}</button>
-              ))}
-              <button className="pg-btn" onClick={() => { setShowScore(true); setOverOpen(false); }}>View full tables</button>
-              {p.overAfter?.map((b) => (
-                <button key={b.label} className="pg-btn" onClick={b.onClick}>{b.label}</button>
-              ))}
+              <button className="pg-btn" onClick={() => { setShowScore(true); setOverOpen(false); }}>Show Full Results</button>
+              {p.overAfter?.[0] && (
+                <button className="pg-btn" onClick={() => (p.overBackConfirm ? setConfirm('back') : p.overAfter![0].onClick())}>Back</button>
+              )}
             </div>
           </div>
         </div>
@@ -967,7 +967,7 @@ export function GameView(p: GameViewProps) {
       {stage === 'over' && !overOpen && (
         <div className="pg-playrow">
           <button className="pg-btn primary" onClick={() => setOverOpen(true)}>Show results</button>
-          {p.onPlayAgain && <button className="pg-btn" onClick={p.onPlayAgain}>Play again</button>}
+          {p.onPlayAgain && <button className="pg-btn" onClick={p.onPlayAgain}>Play Again</button>}
         </div>
       )}
 
