@@ -146,11 +146,20 @@ export function addPerson(
   if (room.stage !== 'lobby') return { ok: false, error: 'This game has already started.' };
   if (room.seats.length >= MAX_ROOM_PLAYERS) return { ok: false, error: 'This room is full.' };
   const id = `p${room.seatSeq}`;
-  const name = uniqueName(room.seats, sanitizeName(rawName) || 'Player');
+  // only other PEOPLE can make a name "taken": a bot that happens to share it is the one that gets renamed (below)
+  const name = uniqueName(room.seats.filter((x) => x.bot === null), sanitizeName(rawName) || 'Player');
   const seat: RoomSeat = { id, name, color: preferredColor && PLAYER_COLORS.includes(preferredColor) && !room.seats.some((x) => x.color === preferredColor) ? preferredColor : freeColor(room), bot: null, token };
+  // a bot with the same name (ignoring capitals) as this person gets a different name
+  const used = new Set([...room.seats.map((x) => x.name.toLowerCase()), name.toLowerCase()]);
+  const seats = room.seats.map((x) => {
+    if (x.bot === null || x.name.toLowerCase() !== name.toLowerCase()) return x;
+    const fresh = pickBotNames(100).find((n) => !used.has(n.toLowerCase())) ?? x.name;
+    used.add(fresh.toLowerCase());
+    return { ...x, name: fresh };
+  });
   const next: RoomState = {
     ...room,
-    seats: [...room.seats, seat],
+    seats: [...seats, seat],
     seatSeq: room.seatSeq + 1,
     hostId: room.hostId || id,
     lastActive: now,

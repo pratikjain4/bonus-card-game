@@ -398,4 +398,23 @@ describe('short game', () => {
     expect(end.stage).toBe('over');
     expect(end.history.length).toBe(6); // 5, 4, 3, 2, 1 cards and the blind round
   });
+
+  it('a bot never takes the name of a person in the room (ignoring capitals), and a person joining later keeps theirs', () => {
+    // a person called "sarah" is already in: no bot may be called Sarah, however many are added
+    let room = lobbyWith(['sarah', 'Asha']);
+    for (let k = 0; k < 4; k++) room = must(applyAction(room, room.hostId, { t: 'addBot', level: 'basic' }, ctxAt(0, seeded(k + 1))));
+    expect(room.seats.filter((x) => x.bot).every((x) => x.name.toLowerCase() !== 'sarah')).toBe(true);
+    // a bot is called Sarah first, then a friend called SARAH joins: the friend keeps the name, the bot is renamed
+    for (let seed = 1; seed < 60; seed++) {
+      let r = lobbyWith(['Host']);
+      for (let k = 0; k < 4; k++) r = must(applyAction(r, r.hostId, { t: 'addBot', level: 'basic' }, ctxAt(0, seeded(seed + k))));
+      const bot = r.seats.find((x) => x.bot);
+      if (!bot) continue;
+      const joined = addPerson({ ...r, seats: r.seats.slice(0, 5) }, bot.name.toUpperCase(), 'tok', 0);
+      if (!joined.ok) throw new Error(joined.error);
+      const names = joined.room.seats.map((x) => x.name.toLowerCase());
+      expect(new Set(names).size).toBe(names.length);
+      expect(joined.room.seats.find((x) => x.bot === null && x.name === bot.name.toUpperCase())).toBeTruthy();
+    }
+  });
 });
