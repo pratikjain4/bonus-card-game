@@ -6,6 +6,7 @@ import { Bot, Eye, LogOut, RotateCcw, User, WifiOff } from 'lucide-react';
 import { Confetti } from '../components/Confetti';
 import { ConfirmModal } from '../components/ConfirmModal';
 import { setBackGuard } from '../backGuard';
+import { useWakeLock } from '../wakeLock';
 import {
   calculateRoundScore,
   createEmptyRounds,
@@ -118,6 +119,7 @@ export function GameView(p: GameViewProps) {
   const [confirm, setConfirm] = useState<'home' | 'new' | 'quit' | null>(null);
   // Back (browser button or phone gesture) during a game asks "leave the game?" like the Home / Quit buttons do
   const backGuarded = stage === 'playing' || stage === 'summary';
+  useWakeLock(backGuarded); // the phone's screen stays on while the game is on screen
   useEffect(() => {
     if (!backGuarded) return;
     setBackGuard(() => setConfirm('home'));
@@ -365,6 +367,16 @@ export function GameView(p: GameViewProps) {
       window.clearTimeout(first);
       ids.forEach((id) => window.clearTimeout(id));
     };
+  }, [myTurnKey]);
+
+  // on your turn, while this tab is in the background, the tab title says so ("● Your turn"); it goes back when you return
+  useEffect(() => {
+    if (!myTurnKey) return;
+    const base = document.title;
+    const apply = () => { document.title = document.hidden ? '● Your turn' : base; };
+    apply();
+    document.addEventListener('visibilitychange', apply);
+    return () => { document.removeEventListener('visibilitychange', apply); document.title = base; };
   }, [myTurnKey]);
 
   // announce the wildcard to everyone for 3 s when it has been chosen (not again when you just reconnected to a round in progress)
