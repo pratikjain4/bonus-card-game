@@ -448,7 +448,7 @@ function SpectatorTable({ view, onLeave, onHome }: { view: RoomView; onLeave: ()
       onBid={noop}
       onWildcard={noop}
       onPlay={noop}
-      nextWaitingText="Waiting for the host to continue… (the next round starts by itself after a minute)"
+      nextWaitingText="Waiting for the host to continue… (the next round starts by itself after 20 seconds)"
       onHome={onHome}
       homeConfirm={STOP_WATCHING}
       onQuit={onLeave}
@@ -736,7 +736,7 @@ function GroupTable({ view, room, onLeave }: { view: RoomView; room: RoomClient;
       onWildcard={(suit) => room.send({ t: 'wild', suit })}
       onPlay={(card) => room.send({ t: 'play', card: blind ? null : card })}
       onNextRound={isHost ? () => room.send({ t: 'next' }) : undefined}
-      nextWaitingText={`Waiting for ${host?.name ?? 'the host'} to continue… (the next round starts by itself after a minute)`}
+      nextWaitingText={`Waiting for ${host?.name ?? 'the host'} to continue… (the next round starts by itself after 20 seconds)`}
       onHome={() => onLeave('home')}
       homeConfirm={isHost ? HOST_LEAVE_CONFIRM : LEAVE_CONFIRM}
       onQuit={() => onLeave('home')}

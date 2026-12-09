@@ -7,6 +7,7 @@ import { ModeSelect } from './play/ModeSelect';
 import { Notice } from './play/Notice';
 import { PlayGame, type PlayRoute } from './play/PlayGame';
 import { initPwa } from './pwa';
+import { getBackGuard } from './backGuard';
 
 initPwa();
 
@@ -52,6 +53,8 @@ function Root() {
   // Each history entry remembers how many screens deep it is (0 = the first page of this visit), so that
   // going Home can rewind to that first entry: Back from Home then leaves the site instead of reopening old games.
   const goingHome = useRef(false);
+  const routeRef = useRef(route);
+  routeRef.current = route;
   useEffect(() => {
     if (typeof window.history.state?.depth === 'number') return;
     if (route.name === 'home') { window.history.replaceState({ depth: 0 }, ''); return; }
@@ -69,6 +72,14 @@ function Root() {
         goingHome.current = false;
         window.history.replaceState({ depth: 0 }, '', '/');
         setRoute({ name: 'home' });
+        return;
+      }
+      const guard = getBackGuard();
+      if (guard) {
+        // a game is on screen: undo this Back step (put the game's own entry back) and ask whether to leave
+        const depth: number = (window.history.state?.depth ?? 0) + 1;
+        window.history.pushState({ depth }, '', pathOf(routeRef.current));
+        guard();
         return;
       }
       setRoute(routeFromPath());

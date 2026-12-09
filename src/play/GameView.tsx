@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bot, Eye, LogOut, RotateCcw, User, WifiOff } from 'lucide-react';
 import { Confetti } from '../components/Confetti';
 import { ConfirmModal } from '../components/ConfirmModal';
+import { setBackGuard } from '../backGuard';
 import {
   calculateRoundScore,
   createEmptyRounds,
@@ -115,6 +116,13 @@ export function GameView(p: GameViewProps) {
   const [gatherTo, setGatherTo] = useState<number | null>(null); // seat whose card the other cards slide under
   const [showScore, setShowScore] = useState(false);
   const [confirm, setConfirm] = useState<'home' | 'new' | 'quit' | null>(null);
+  // Back (browser button or phone gesture) during a game asks "leave the game?" like the Home / Quit buttons do
+  const backGuarded = stage === 'playing' || stage === 'summary';
+  useEffect(() => {
+    if (!backGuarded) return;
+    setBackGuard(() => setConfirm('home'));
+    return () => setBackGuard(null);
+  }, [backGuarded]);
   const [wildAnnounce, setWildAnnounce] = useState<{ suit: Suit; by: number } | null>(null);
   const [overOpen, setOverOpen] = useState(true);
   const [bursts, setBursts] = useState<{ x: number; y: number }[]>([]);
