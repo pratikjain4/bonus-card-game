@@ -154,3 +154,45 @@
 .gp-addbot .pg-seg { gap: 0; border: 1px solid var(--border-strong); border-radius: 9px; overflow: hidden; background: var(--bg-surface); }
 .gp-addbot .pg-seg button { border: 0; border-radius: 0; background: transparent; padding: 6px 14px; }
 .gp-addbot .pg-seg button.active { background: var(--accent-primary); color: #fff; }
+
+/* waiting room: "Room Code :" in black, the code itself in blue */
+.gp-invite-main .gp-code { color: var(--text-primary); }
+.gp-invite-main .gp-code-label { font-family: Inter, system-ui, sans-serif; font-size: .78rem; font-weight: 700; letter-spacing: 0; }
+.gp-invite-main .gp-code-val { color: var(--accent-primary); user-select: all; }
+/* label and code at the same size */
+.gp-invite-main .gp-code { font-size: 1.1rem; letter-spacing: .06em; }
+.gp-invite-main .gp-code-label { font-size: 1em; }
+.gp-invite-main .gp-code-val { letter-spacing: .1em; }
+@media (max-width: 640px) { .gp-invite-main .gp-code { font-size: 1.05rem; } }
+.gp-invite-main .gp-code { white-space: nowrap; }
+.gp-invite-main .gp-code-val { font-size: 1.08em; letter-spacing: .06em; }
+
+/* tap the QR code to enlarge it */
+.gp-qr-btn { padding: 0; border: 0; background: none; cursor: zoom-in; flex: none; line-height: 0; }
+.gp-qr-pop { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 20px; background: rgba(15, 23, 42, .6); animation: pgFade .2s ease; }
+.gp-qr-pop-card { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px; border-radius: 16px; background: #fff; box-shadow: var(--shadow-lg); }
+.gp-qr-big { width: min(80vw, 80vh, 360px); height: auto; }
+.gp-qr-pop-card small { color: #475569; font-weight: 600; }
+
+/* no link box any more: Copy is a full-width button under the room code */
+.gp-invite-main .gp-copy { flex: 1; justify-content: center; }
+
+/* the three invite buttons: same size, one row (on a phone Copy link takes a full row, the others share the next) */
+.gp-invite-btns { display: flex; gap: 8px; margin-top: 10px; }
+.gp-invite-btns .pg-btn { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; font-size: .84rem; white-space: nowrap; }
+@media (max-width: 640px) {
+  .gp-invite-btns { flex-wrap: wrap; }
+  .gp-invite-btns .gp-copy { flex-basis: 100%; }
+  .gp-invite-btns .pg-btn:not(.gp-copy) { padding: 8px 4px; gap: 4px; font-size: .8rem; min-width: 0; }
+  .gp-invite-btns .pg-btn:not(.gp-copy) svg { width: 14px; height: 14px; }
+}
+
+/* "Waiting Room [ code ]": the room code sits in a box right after the title */
+.gp-lobby-title { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.gp-room-chip {
+  font-family: 'Roboto Mono', ui-monospace, monospace; font-weight: 700; font-size: .8em; letter-spacing: .12em; color: var(--accent-primary);
+  padding: 1px 12px; border: 2px solid var(--accent-primary); border-radius: 10px; background: var(--bg-surface-subtle); user-select: all;
+}
+.gp-invite-main .gp-invite-btns { margin-top: 0; }
+/* no box around the room code any more: just blue text after the title */
+.gp-room-chip { border: 0; background: none; padding: 0; border-radius: 0; font-size: .85em; }

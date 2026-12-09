@@ -600,27 +600,23 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
         </div>
       )}
       <div className="pg-setup gp-lobby">
-        <h1>Waiting room</h1>
+        <h1 className="gp-lobby-title">Waiting Room : <span className="gp-room-chip" aria-label={`Room code ${view.code}`}>{view.code}</span></h1>
 
         <div className="gp-invite">
          <div className="gp-invite-split">
           <QrCode value={link} label={`QR code for room ${view.code} (scan with a phone camera to join)`} />
           <div className="gp-invite-main">
-          <div className="gp-code" aria-label={`Room code ${view.code}`}>{view.code}</div>
-          <div className="gp-link-row">
-            <input className="gp-link-input" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
+          <div className="gp-invite-btns">
             <button className="pg-btn primary gp-copy" onClick={() => copy('link')}>
               {copied === 'link' ? <><Check size={15} /> Copied</> : <><Copy size={15} /> Copy</>}
             </button>
-          </div>
-          <div className="gp-invite-actions">
             {canShare && (
-              <button className="pg-btn small" onClick={() => navigator.share({ title: 'Bonus Card Game', text: 'Join my Bonus card game!', url: link }).catch(() => {})}>
-                <Share2 size={14} /> Share…
+              <button className="pg-btn" onClick={() => navigator.share({ title: 'Bonus Card Game', text: 'Join my Bonus card game!', url: link }).catch(() => {})}>
+                <Share2 size={15} /> Share
               </button>
             )}
-            <button className="pg-btn small" onClick={() => window.open(watchLink(view.code), '_blank', 'noopener')} title="Opens a read-only view for a TV or big screen">
-              <Tv size={14} /> Spectate
+            <button className="pg-btn" onClick={() => window.open(watchLink(view.code), '_blank', 'noopener')} title="Opens a read-only view for a TV or big screen">
+              <Tv size={15} /> Spectate
             </button>
           </div>
           </div>
@@ -628,7 +624,7 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
           {view.watching > 0 && <p className="gp-watching"><Tv size={13} /> {view.watching} {view.watching === 1 ? 'screen is' : 'screens are'} watching</p>}
         </div>
 
-        <h2 className="gp-h2">Players <small>{count} of {MAX_ROOM_PLAYERS}</small></h2>
+        <h2 className="gp-h2">Players</h2>
         <ul className="gp-players">
           {view.seats.map((s, i) => (
             <li key={s.id} className={s.connected ? '' : 'is-offline'}>
