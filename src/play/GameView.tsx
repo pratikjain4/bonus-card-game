@@ -805,8 +805,12 @@ export function GameView(p: GameViewProps) {
         <div className="pg-panel">
           <h3>Current Round</h3>
           <ol className="pg-tricks">
-            {hand.tricks.map((t, k) => (
-              <li key={k}>
+            {hand.tricks.map((t, k) => {
+              // a trick the wildcard won: the winning card is a wildcard and the suit that was led is not
+              const ledSuit = (t.plays.find((x) => x.player === t.leader) ?? t.plays[0]).card.suit;
+              const trumped = hand.trump !== null && t.plays.some((x) => x.player === t.winner && x.card.suit === hand.trump) && ledSuit !== hand.trump;
+              return (
+              <li key={k} className={trumped ? 'is-trumped' : ''} title={trumped ? 'Won with the wildcard' : undefined}>
                 <span className="pg-tn">#{k + 1}</span>
                 {t.plays.map((pl) => (
                   <span
@@ -822,7 +826,8 @@ export function GameView(p: GameViewProps) {
                   → {seats[t.winner].name}
                 </span>
               </li>
-            ))}
+              );
+            })}
           </ol>
         </div>
       )}

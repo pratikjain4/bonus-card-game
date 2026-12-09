@@ -1,6 +1,7 @@
 // Group Play: friends on their own phones or laptops in one room. The server (server/) deals the cards and checks every move;
 // this file is the lobby, the "create / join a room" screens, and the adapter that feeds the shared table (GameView).
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { QrCode } from './QrCode';
 import { Bot, Check, Copy, Crown, LogOut, Share2, Tv, UserMinus, WifiOff } from 'lucide-react';
 import { useAllowPullToRefresh } from '../play/usePullToRefresh';
 import { useWakeLock } from '../game/useWakeLock';
@@ -600,14 +601,16 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
       )}
       <div className="pg-setup gp-lobby">
         <h1>Waiting room</h1>
-        <p className="pg-lead">Share this link with your friends. They open it, type a name, and they’re in.</p>
 
         <div className="gp-invite">
+         <div className="gp-invite-split">
+          <QrCode value={link} label={`QR code for room ${view.code} (scan with a phone camera to join)`} />
+          <div className="gp-invite-main">
           <div className="gp-code" aria-label={`Room code ${view.code}`}>{view.code}</div>
           <div className="gp-link-row">
             <input className="gp-link-input" readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Invite link" />
             <button className="pg-btn primary gp-copy" onClick={() => copy('link')}>
-              {copied === 'link' ? <><Check size={15} /> Copied</> : <><Copy size={15} /> Copy link</>}
+              {copied === 'link' ? <><Check size={15} /> Copied</> : <><Copy size={15} /> Copy</>}
             </button>
           </div>
           <div className="gp-invite-actions">
@@ -616,13 +619,12 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
                 <Share2 size={14} /> Share…
               </button>
             )}
-            <button className="pg-btn small" onClick={() => copy('code')}>
-              {copied === 'code' ? <><Check size={14} /> Copied</> : <><Copy size={14} /> Copy code</>}
-            </button>
             <button className="pg-btn small" onClick={() => window.open(watchLink(view.code), '_blank', 'noopener')} title="Opens a read-only view for a TV or big screen">
-              <Tv size={14} /> Spectator Mode
+              <Tv size={14} /> Spectate
             </button>
           </div>
+          </div>
+         </div>
           {view.watching > 0 && <p className="gp-watching"><Tv size={13} /> {view.watching} {view.watching === 1 ? 'screen is' : 'screens are'} watching</p>}
         </div>
 
@@ -632,7 +634,7 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
             <li key={s.id} className={s.connected ? '' : 'is-offline'}>
               {i === view.you ? (
                 <ColorPicker
-                  size={22}
+                  size={16}
                   align="left"
                   value={s.color}
                   taken={view.seats.filter((_, k) => k !== view.you).map((x) => x.color)}
@@ -642,9 +644,9 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
                 <span className="pg-dot" style={{ background: s.color }} />
               )}
               <span className="gp-pname">{s.name}{i === view.you && <em> (you)</em>}</span>
-              {s.isHost && <span className="gp-tag host"><Crown size={12} /> Host</span>}
-              {s.bot && <span className="gp-tag"><Bot size={12} /> {BOT_LABEL[s.bot]} bot</span>}
-              {!s.connected && <span className="gp-tag off"><WifiOff size={12} /> offline</span>}
+              {s.isHost && <Crown size={14} className="gp-ico host" aria-label="Host"><title>Host</title></Crown>}
+              {s.bot && <Bot size={14} className="gp-ico" aria-label={`${BOT_LABEL[s.bot]} bot`}><title>{BOT_LABEL[s.bot]} bot</title></Bot>}
+              {!s.connected && <WifiOff size={14} className="gp-ico off" aria-label="offline"><title>offline</title></WifiOff>}
               {isHost && i !== view.you && (
                 <button className="gp-x" title={`Remove ${s.name}`} aria-label={`Remove ${s.name}`} onClick={() => room.send({ t: 'kick', id: s.id })}>
                   <UserMinus size={15} />
@@ -657,31 +659,31 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
         {isHost ? (
           <>
             {count < MAX_ROOM_PLAYERS && (
-              <div className="gp-addbot">
-                <span>Not enough friends?</span>
+              <div className="gp-addbot gp-addbot-bots">
+                <span>Not enough friends who can join? Add bots :</span>
                 <div className="pg-seg">
                   {GROUP_BOT_LEVELS.map((l) => (
                     <button key={l} className={botLevel === l ? 'active' : ''} onClick={() => setBotLevel(l)}>{BOT_LABEL[l]}</button>
                   ))}
                 </div>
-                <button className="pg-btn small" onClick={() => room.send({ t: 'addBot', level: botLevel })}><Bot size={14} /> Add a bot</button>
+                <button className="pg-btn small" onClick={() => room.send({ t: 'addBot', level: botLevel })}><Bot size={14} /> Add</button>
               </div>
             )}
             <div className="gp-addbot">
-              <span>Game length</span>
+              <span>Game Length</span>
               <div className="pg-seg">
-                <button className={!view.short ? 'active' : ''} onClick={() => room.send({ t: 'length', short: false })}>Full game</button>
-                <button className={view.short ? 'active' : ''} onClick={() => room.send({ t: 'length', short: true })}>Short game</button>
+                <button className={!view.short ? 'active' : ''} onClick={() => room.send({ t: 'length', short: false })}>Full</button>
+                <button className={view.short ? 'active' : ''} onClick={() => room.send({ t: 'length', short: true })}>Short</button>
               </div>
             </div>
             <div className="pg-actions gp-stack">
               <button className="pg-btn primary" disabled={!enough} onClick={() => room.send({ t: 'start' })}>
-                Start game
+                {enough ? `Start game · ${count} players` : 'Start game'}
               </button>
             </div>
-            <p className="pg-hint">
-              {enough ? `${count} players: the first round has ${view.short ? 5 : Math.floor(52 / count)} cards each.` : `You need at least ${MIN_ROOM_PLAYERS} players to start: ${MIN_ROOM_PLAYERS - count} more (friends or bots).`}
-            </p>
+            {!enough && (
+              <p className="pg-hint">{`You need at least ${MIN_ROOM_PLAYERS} players to start: ${MIN_ROOM_PLAYERS - count} more (friends or bots).`}</p>
+            )}
           </>
         ) : (
           <p className="gp-waiting"><span className="gp-dots" aria-hidden="true" />{view.short ? 'Short game. ' : ''}Waiting for {host?.name ?? 'the host'} to start the game…</p>

@@ -23,13 +23,13 @@
 .gp-lobby { max-width: 560px !important; }
 .gp-invite { margin: 4px 0 18px; padding: 14px; border-radius: 14px; background: var(--bg-surface-subtle); border: 1px dashed var(--border-strong); }
 .gp-code {
-  font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 700; font-size: 2rem; letter-spacing: .14em;
+  font-family: 'Roboto Mono', ui-monospace, monospace; font-weight: 700; font-size: 1.4rem; letter-spacing: .14em;
   color: var(--accent-primary); margin-bottom: 10px; user-select: all;
 }
 .gp-link-row { display: flex; gap: 8px; }
 .gp-link-input { flex: 1; font-size: .85rem; }
 .gp-copy { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 8px 14px; }
-.gp-invite-actions { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+.gp-invite-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
 .gp-invite-actions .pg-btn { display: inline-flex; align-items: center; gap: 6px; }
 
 .gp-h2 { text-align: left; font-size: 1rem; margin: 6px 0 8px; display: flex; align-items: baseline; justify-content: space-between; }
@@ -75,7 +75,7 @@
   animation: pgFade .25s ease;
 }
 @media (max-width: 640px) {
-  .gp-code { font-size: 1.6rem; }
+  .gp-code { font-size: 1.25rem; }
   .gp-link-row { flex-direction: column; }
 }
 
@@ -121,3 +121,36 @@
   box-shadow: 0 8px 22px rgba(15, 42, 82, .35); animation: gpJoin 2s ease both;
 }
 @keyframes gpJoin { 0% { opacity: 0; transform: translateY(-14px); } 10%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
+
+.gp-qr-box { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 12px; }
+.gp-qr { width: min(220px, 70vw); height: auto; border-radius: 10px; border: 1px solid var(--border-subtle); background: #fff; }
+.gp-qr-box small { color: var(--text-secondary); font-weight: 600; }
+
+/* compact waiting room: QR beside the code, players as chips */
+.gp-invite { margin: 4px 0 12px; padding: 10px; }
+.gp-invite-split { display: flex; gap: 12px; align-items: center; text-align: left; }
+.gp-invite-split .gp-qr { width: 104px; flex: none; }
+.gp-invite-main { flex: 1; min-width: 0; }
+.gp-invite-main .gp-code { margin-bottom: 6px; }
+.gp-invite-main .gp-link-input { font-size: .78rem; padding: 7px 9px; }
+.gp-invite-main .gp-copy { padding: 6px 10px; }
+.gp-invite-main .gp-invite-actions { justify-content: flex-start; margin-top: 8px; gap: 6px; }
+.gp-players { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.gp-players li { padding: 4px 8px 4px 6px; border-radius: 999px; gap: 6px; font-size: .88rem; }
+.gp-players li .pg-dot { width: 16px; height: 16px; }
+.gp-ico { color: var(--text-muted); flex: none; } .gp-ico.host { color: #d97706; } .gp-ico.off { color: #b45309; }
+.gp-players .gp-x { margin-left: 0; width: 22px; height: 22px; border-radius: 50%; }
+.gp-players .gp-x svg { width: 13px; height: 13px; }
+.gp-addbot { margin: 0 0 10px; gap: 8px; }
+.gp-addbot .pg-seg { min-width: 0; }
+.gp-addbot .pg-seg button { padding: 5px 12px; }
+.gp-lobby .gp-h2 { margin: 2px 0 6px; }
+.gp-lobby h1 { margin-bottom: 8px; }
+.gp-invite-main .gp-invite-actions { flex-wrap: nowrap; }
+.gp-invite-main .gp-invite-actions .pg-btn { padding: 5px 8px; font-size: .78rem; gap: 4px; white-space: nowrap; }
+/* Basic / Intermediate (and Full / Short): one joined control, not separate buttons; the label sits above it */
+.gp-addbot-bots > span { flex-basis: 100%; text-align: center; }
+.gp-addbot { row-gap: 6px; }
+.gp-addbot .pg-seg { gap: 0; border: 1px solid var(--border-strong); border-radius: 9px; overflow: hidden; background: var(--bg-surface); }
+.gp-addbot .pg-seg button { border: 0; border-radius: 0; background: transparent; padding: 6px 14px; }
+.gp-addbot .pg-seg button.active { background: var(--accent-primary); color: #fff; }
