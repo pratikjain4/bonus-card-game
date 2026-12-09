@@ -111,18 +111,18 @@ export function PlayGame({
   const [intro, setIntro] = useState(false);
 
   // ---- starting / dealing ----
-  const startGame = () => {
-    const count = setup.count;
-    const humanName = setup.name.trim() || 'You';
-    localStorage.setItem('bonus-play-name', setup.name.trim());
-    setBotLevel(setup.level);
-    setShort(setup.short);
+  const startGame = (cfg = setup) => {
+    const count = cfg.count;
+    const humanName = cfg.name.trim() || 'You';
+    localStorage.setItem('bonus-play-name', cfg.name.trim());
+    setBotLevel(cfg.level);
+    setShort(cfg.short);
     const names = pickBotNames(count + 2).filter((x) => x !== humanName).slice(0, count - 1);
     // everyone gets a spread-out colour; you get the one you picked, and a bot that had it takes your auto colour instead
     const colored = recolorPlayers(Array.from({ length: count }, (_, i) => ({ id: `s${i}`, name: '' })));
-    const clash = colored.findIndex((p, i) => i !== HUMAN && p.color === setup.color);
+    const clash = colored.findIndex((p, i) => i !== HUMAN && p.color === cfg.color);
     if (clash >= 0) colored[clash].color = colored[HUMAN].color;
-    colored[HUMAN].color = setup.color;
+    colored[HUMAN].color = cfg.color;
     const next: Seat[] = colored.map((p, i) => ({
       id: p.id,
       name: i === HUMAN ? humanName : names[i - 1],
@@ -131,7 +131,7 @@ export function PlayGame({
       isBot: i !== HUMAN,
     }));
     const sd = HUMAN; // the human (first in the list) deals the first round
-    const cs = roundCardCounts(count, setup.short);
+    const cs = roundCardCounts(count, cfg.short);
     setSeats(next);
     setStartDealer(sd);
     setDealNo((d) => d + 1);
@@ -139,6 +139,10 @@ export function PlayGame({
     setHand(dealHand(count, 0, cs[0], getDealerIndexForRound(0, sd, count)));
     setStage('playing');
   };
+
+  // "Play again" repeats the game that just finished (same players, bot level and length), not whatever the options screen says
+  const playAgain = () =>
+    startGame({ ...setup, count: seats.length || setup.count, level: botLevel, short, color: seats[HUMAN]?.color ?? setup.color });
 
   const nextRound = () => {
     if (!hand) return;
@@ -323,7 +327,7 @@ export function PlayGame({
         message: 'Your current game will be lost. You can pick the number of players and the bot skill level next.',
         confirm: 'Continue',
       }}
-      onPlayAgain={startGame}
+      onPlayAgain={playAgain}
       overBefore={[{ label: 'Change setup', onClick: () => setStage('setup') }]}
       overAfter={[{ label: 'Back to home', onClick: onBack }]}
     />

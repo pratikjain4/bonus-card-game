@@ -665,3 +665,22 @@ html.pg-refresh-ok.pg-refresh-ok body {
 /* a trick won with the wildcard: a soft purple band, a bar on the left and a scissors before the winner (no extra height) */
 .pg-tricks li.is-trumped { background: linear-gradient(90deg, rgba(124, 58, 237, .16), transparent); box-shadow: inset 3px 0 0 #7c3aed; border-radius: 8px; padding: 3px 4px 3px 6px; margin: -3px -4px -3px -6px; }
 .pg-tricks li.is-trumped .pg-tw::before { content: '✂ '; color: #7c3aed; }
+
+/* the pill and the thin line are one element: on your own turn it is a thin line first (14 s left) and grows into the pill (10 s left) */
+.pg-autoplay-slot { display: flex; align-items: center; justify-content: center; min-height: 42px; margin-top: 8px; }
+.pg-autoplay-slot .pg-autoplay { margin: 0; height: 34px; box-sizing: border-box; transition: height .45s ease, padding .45s ease, background .45s ease, border-color .45s ease; }
+.pg-autoplay b { transition: opacity .3s ease .2s; white-space: nowrap; }
+.pg-autoplay.is-thin { height: 4px !important; padding: 0; border-color: transparent; background: var(--border-subtle); }
+.pg-autoplay.is-thin b { opacity: 0; transition-delay: 0s; }
+.pg-autoplay.is-thin .pg-autoplay-bar { background: #f59e0b; opacity: 1; }
+
+/* the pill warms up as time runs out (pale amber at 10 s, to a clear red tint at 0 s) while the text stays dark grey, so it is always easy to read */
+.pg-autoplay:not(.is-thin) {
+  background: hsl(var(--h, 38) 95% calc(94% - var(--u, 0) * 12%));
+  border-color: hsl(var(--h, 38) 90% calc(55% - var(--u, 0) * 8%));
+  color: #1f2937;
+  transition: background-color .3s linear, border-color .3s linear, height .45s ease, padding .45s ease;
+}
+.pg-autoplay:not(.is-thin) .pg-autoplay-bar { background: hsl(var(--h, 38) 95% calc(74% - var(--u, 0) * 12%)); opacity: 1; }
+.pg-autoplay.is-urgent { animation: pgAutoPulse .7s ease-in-out infinite; }
+@keyframes pgAutoPulse { 50% { opacity: .8; } }

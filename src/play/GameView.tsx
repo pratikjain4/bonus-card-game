@@ -438,6 +438,9 @@ export function GameView(p: GameViewProps) {
       ? { secs: Math.ceil(msLeft / 1000), urgent: msLeft <= 3_000, who: seats[hand.turn] }
       : null;
 
+  // your own turn to play a card: a thin line under the hand starts shrinking 14 s before auto-play (amber, red once the pill shows)
+  const earlyLeft = stage === 'playing' && !intro && msLeft !== null && msLeft > 0 && msLeft <= 14_000 && hand.turn === me ? msLeft : null;
+
   // the round summary: the next round starts by itself, with the same countdown in its last 10 s
   const summaryLeft = stage === 'summary' && msLeft !== null && msLeft > 0 && msLeft <= 10_000 ? Math.ceil(msLeft / 1000) : null;
 
@@ -805,10 +808,18 @@ export function GameView(p: GameViewProps) {
       </div>
       )}
       {!humanBids && <div className={`pg-status ${humanPlays ? 'is-you' : ''}`}>{status}</div>}
-      {countdown && (
-        <div className={`pg-autoplay ${countdown.urgent ? 'is-urgent' : ''}`} role="timer" aria-live="off">
-          <span className="pg-autoplay-bar" style={{ width: `${Math.max(0, Math.min(100, (msLeft! / 10_000) * 100))}%` }} />
-          <b>{countdown.who.isMe ? 'Auto-play' : `Auto-play for ${countdown.who.name}`} in {countdown.secs}</b>
+      {(countdown || earlyLeft !== null) && (
+        // on your own turn the pill starts as a thin line 14 s before auto-play and grows into the pill at 10 s
+        <div className="pg-autoplay-slot">
+          <div
+            className={`pg-autoplay ${countdown ? '' : 'is-thin'} ${msLeft! <= 8_000 ? 'is-hot' : ''} ${countdown?.urgent ? 'is-urgent' : ''}`}
+            style={{ ['--h' as string]: Math.round(Math.max(0, Math.min(10_000, msLeft!)) * 0.0038), ['--u' as string]: (1 - Math.max(0, Math.min(10_000, msLeft!)) / 10_000).toFixed(3) }} /* --h: hue from amber (38) to red (0); --u: urgency 0 → 1 */
+            role="timer"
+            aria-live="off"
+          >
+            <span className="pg-autoplay-bar" style={{ width: `${Math.max(0, Math.min(100, (msLeft! / (earlyLeft !== null ? 14_000 : 10_000)) * 100))}%` }} />
+            <b>{countdown && !countdown.who.isMe ? `Auto-play for ${countdown.who.name}` : 'Auto-play'} in {Math.ceil(msLeft! / 1000)}</b>
+          </div>
         </div>
       )}
       {stuckOn !== null && p.onReplaceWithBot && (
