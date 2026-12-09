@@ -80,8 +80,8 @@ export const ROUND_DONE = 700;
 export const HUMAN_TURN_LIMIT = 20_000;
 /** The app shows the countdown only for the last part of that time. */
 export const COUNTDOWN_SHOWN = 10_000;
-/** The round summary moves on by itself after this long if the host does not press Next. */
-export const SUMMARY_AUTO = 60_000;
+/** The round summary moves on by itself after this long if the host does not press Next (same limit as a card play). */
+export const SUMMARY_AUTO = 20_000;
 /** A room nobody is connected to is thrown away after this long. */
 export const IDLE_EXPIRY = 24 * 60 * 60 * 1000; // a room nobody has played in for this long is deleted, with all its data
 
@@ -441,6 +441,7 @@ function publicHand(h: HandState, you: number): PublicHand {
 /** How long (ms) until a real player's card is played for them, or null when no person is to play a card. */
 function personsTurnEndsIn(room: RoomState, now: number): number | null {
   const h = room.hand;
+  if (room.stage === 'summary' && room.due !== null) return Math.max(0, room.due - now); // the "Next Round" countdown
   if (room.stage !== 'playing' || !h || room.due === null) return null;
   if (h.phase !== 'playing' || isTrickComplete(h) || isBotSeat(room, h.turn)) return null;
   return Math.max(0, room.due - now);

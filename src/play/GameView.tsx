@@ -418,6 +418,9 @@ export function GameView(p: GameViewProps) {
       ? { secs: Math.ceil(msLeft / 1000), urgent: msLeft <= 3_000, who: seats[hand.turn] }
       : null;
 
+  // the round summary: the next round starts by itself, with the same countdown in its last 10 s
+  const summaryLeft = stage === 'summary' && msLeft !== null && msLeft > 0 && msLeft <= 10_000 ? Math.ceil(msLeft / 1000) : null;
+
   // on your own turn, five soft ticks with a short buzz while the auto-play countdown runs: at 9, 7, 5, 3 and 1 seconds left
   const tickSecs = countdown?.who.isMe ? countdown.secs : null;
   useEffect(() => {
@@ -879,6 +882,11 @@ export function GameView(p: GameViewProps) {
               </button>
             ) : (
               <p className="pg-wait">{p.nextWaitingText ?? 'Waiting…'}</p>
+            )}
+            {summaryLeft !== null && (
+              <p className={`pg-summary-count ${summaryLeft <= 3 ? 'is-urgent' : ''}`} role="timer" aria-live="off">
+                {lastRound ? 'Final results' : 'Next round'} in {summaryLeft}
+              </p>
             )}
           </div>
         </div>

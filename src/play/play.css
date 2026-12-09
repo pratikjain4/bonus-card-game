@@ -658,3 +658,6 @@ html.pg-refresh-ok.pg-refresh-ok body {
 .pg-autoplay.is-urgent .pg-autoplay-bar { background: #fecaca; }
 @keyframes pgAutoFlash { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .pg-autoplay.is-urgent { animation: none; } }
+
+.pg-summary-count { margin: 8px 0 0; text-align: center; font-size: 14px; font-weight: 600; color: #8a93a3; }
+.pg-summary-count.is-urgent { color: #e5484d; animation: pgAutoFlash 0.5s ease-in-out infinite; }
