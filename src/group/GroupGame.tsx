@@ -716,6 +716,7 @@ function Lobby({ view, room, onLeave }: { view: RoomView; room: RoomClient; onLe
         message={HOST_LEAVE_CONFIRM.message}
         confirmLabel={HOST_LEAVE_CONFIRM.confirm}
         cancelLabel="Stay"
+        initialFocus="cancel"
         onConfirm={() => { const to = confirmLeave ?? 'home'; setConfirmLeave(null); onLeave(to); }}
         onCancel={() => setConfirmLeave(null)}
       />

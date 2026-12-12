@@ -9,6 +9,8 @@ interface ConfirmModalProps {
   cancelLabel?: string;
   onConfirm: () => void;
   onCancel: () => void;
+  /** Which button gets the keyboard focus when it opens: 'cancel' makes a stray Enter or Space keep things as they are. */
+  initialFocus?: 'confirm' | 'cancel';
 }
 
 export function ConfirmModal({
@@ -19,8 +21,10 @@ export function ConfirmModal({
   cancelLabel = 'No',
   onConfirm,
   onCancel,
+  initialFocus = 'confirm',
 }: ConfirmModalProps) {
   const confirmRef = useRef<HTMLButtonElement>(null);
+  const cancelBtnRef = useRef<HTMLButtonElement>(null);
   const cancelRef = useRef(onCancel);
   cancelRef.current = onCancel;
 
@@ -28,13 +32,13 @@ export function ConfirmModal({
   // single Space (or Enter) press chooses it. Escape always cancels.
   useEffect(() => {
     if (!open) return;
-    confirmRef.current?.focus();
+    (initialFocus === 'cancel' ? cancelBtnRef : confirmRef).current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') cancelRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!open) return null;
 
@@ -74,7 +78,7 @@ export function ConfirmModal({
         </div>
 
         <div className="modal-footer">
-          <button type="button" className="btn" onClick={onCancel}>
+          <button ref={cancelBtnRef} type="button" className="btn" onClick={onCancel}>
             {cancelLabel}
           </button>
           <button

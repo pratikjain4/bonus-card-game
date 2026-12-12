@@ -735,6 +735,7 @@ export function GameView(p: GameViewProps) {
     <div
       className={`pg-root ${p.spectator ? 'is-spectator' : ''} ${altHeld && !altBlocked ? 'alt-held' : ''}`}
       onKeyDownCapture={(e) => {
+        if ((e.target as HTMLElement).closest?.('.modal-card')) return; // a pop-up on top of the table keeps its normal keys
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'Tab' || e.key.startsWith('Arrow')) e.preventDefault();
       }}
     >
@@ -800,6 +801,21 @@ export function GameView(p: GameViewProps) {
                 <b>ROUND {hand.roundIndex + 1}</b>
                 <span>{blind ? 'Blind round' : `${hand.cards} ${hand.cards === 1 ? 'card' : 'cards'} each`}</span>
               </div>
+            </div>
+          </div>
+        )}
+        {humanPicksWild && (
+          <div className="pg-modal pg-wild-modal" role="dialog" aria-modal="true" aria-label="Choose the wildcard suit">
+            <div className="pg-modal-card pg-wild-card">
+              <h2>You have the highest bid.<br />Choose your Wildcard</h2>
+              <div className="pg-wild-suits">
+                {SUITS.map((su) => (
+                  <button key={su} className={`pg-wild-suit ${isRedSuit(su) ? 'is-red' : ''} ${kbWild === su ? 'is-kb' : ''}`} onClick={() => pickWild(su)} aria-label={SUIT_NAME[su]} title={SUIT_NAME[su]}>
+                    <SuitIcon suit={su} />
+                  </button>
+                ))}
+              </div>
+              <p className="pg-kbtip">{kbWild ? `Press Enter to choose ${SUIT_NAME[kbWild]}` : 'Tip: ← → then Enter, or press S, H, D or C'}</p>
             </div>
           </div>
         )}
@@ -1008,21 +1024,6 @@ export function GameView(p: GameViewProps) {
       )}
 
       {/* the highest estimate names the wildcard suit */}
-      {humanPicksWild && (
-        <div className="pg-modal" role="dialog" aria-modal="true" aria-label="Choose the wildcard suit">
-          <div className="pg-modal-card pg-wild-card">
-            <h2>You have the highest bid.<br />Choose your Wildcard</h2>
-            <div className="pg-wild-suits">
-              {SUITS.map((su) => (
-                <button key={su} className={`pg-wild-suit ${isRedSuit(su) ? 'is-red' : ''} ${kbWild === su ? 'is-kb' : ''}`} onClick={() => pickWild(su)} aria-label={SUIT_NAME[su]} title={SUIT_NAME[su]}>
-                  <SuitIcon suit={su} />
-                </button>
-              ))}
-            </div>
-            <p className="pg-kbtip">{kbWild ? `Press Enter to choose ${SUIT_NAME[kbWild]}` : 'Tip: ← → then Enter, or press S, H, D or C'}</p>
-          </div>
-        </div>
-      )}
 
       {/* round summary */}
       {stage === 'summary' && (
@@ -1114,6 +1115,7 @@ export function GameView(p: GameViewProps) {
         message={confirmText?.message ?? ''}
         confirmLabel={confirmText?.confirm ?? 'OK'}
         cancelLabel="Keep playing"
+        initialFocus="cancel"
         onConfirm={runConfirmed}
         onCancel={() => setConfirm(null)}
       />
