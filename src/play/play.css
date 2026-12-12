@@ -721,15 +721,16 @@ html.pg-refresh-ok.pg-refresh-ok body {
   @keyframes pgKeyFade { from { opacity: 0; } }
 }
 
-/* the wildcard picker: on a phone it sits at the top and leaves your cards in view; on a computer it is a small card in the empty middle
-   of the table, so the other players' estimates and your own cards all stay visible while you choose */
-.pg-wild-modal { align-items: start; padding-top: 68px; background: linear-gradient(to bottom, rgba(2, 6, 23, .5) 0, rgba(2, 6, 23, .5) 300px, rgba(2, 6, 23, .06) 520px); }
-@media (max-width: 640px) { .pg-wild-modal { padding-top: 60px; } }
+/* the wildcard picker is a small card in the empty middle of the table (phone and computer), so the other players' estimates
+   and your own cards all stay visible while you choose */
+.pg-table .pg-wild-modal { position: absolute; inset: auto; left: 50%; bottom: 12px; transform: translateX(-50%); display: block; padding: 0; background: none; animation: none; z-index: 20; width: min(340px, calc(100% - 16px)); }
+.pg-table .pg-wild-card { padding: 10px 12px 12px; max-width: none; box-shadow: 0 14px 34px -6px rgba(15, 42, 82, .55); }
+.pg-table .pg-wild-card h2 { font-size: .95rem; margin: 0 0 8px; }
+.pg-table .pg-wild-suits { gap: 8px; margin-top: 0; }
+.pg-table .pg-wild-suit { aspect-ratio: auto; height: 54px; font-size: 2rem; border-radius: 12px; }
 @media (min-width: 641px) {
-  .pg-table .pg-wild-modal { position: absolute; inset: auto; left: 50%; bottom: 14px; transform: translateX(-50%); display: block; padding: 0; background: none; animation: none; z-index: 20; width: 340px; }
-  .pg-table .pg-wild-card { padding: 12px 16px 12px; max-width: none; box-shadow: 0 14px 34px -6px rgba(15, 42, 82, .55); }
-  .pg-table .pg-wild-card h2 { font-size: 1.05rem; margin: 0 0 8px; }
-  .pg-table .pg-wild-suits { gap: 8px; margin-top: 0; }
-  .pg-table .pg-wild-suit { font-size: 2.3rem; border-radius: 12px; }
+  .pg-table .pg-wild-card { padding: 12px 16px 12px; }
+  .pg-table .pg-wild-card h2 { font-size: 1.05rem; }
+  .pg-table .pg-wild-suit { aspect-ratio: 1; height: auto; font-size: 2.3rem; }
   .pg-table .pg-wild-card .pg-kbtip { margin-top: 8px; font-size: .74rem; }
 }
