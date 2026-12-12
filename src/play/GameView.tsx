@@ -34,7 +34,7 @@ import {
 import { PlayingCard } from './PlayingCard';
 import { Scorecard } from './Scorecard';
 import { SPEED } from './speed';
-import { PlayFooter, Topbar } from './Topbar';
+import { PlayFooter, Topbar, toggleSound } from './Topbar';
 import type { GameStage, HistoryEntry, Seat } from './types';
 import './play.css';
 
@@ -406,6 +406,135 @@ export function GameView(p: GameViewProps) {
   }, [hand.roundIndex, hand.phase, stage, gameNo]); // eslint-disable-line react-hooks/exhaustive-deps
   // nobody can estimate until the banner has finished
   const intro = banner !== null || (stage === 'playing' && freshStart && bannered.current !== `${gameNo}-${hand.roundIndex}`);
+
+  // keyboard (desktop): the arrow keys move through the estimates you may choose, Enter confirms the highlighted one
+  const [kbBid, setKbBid] = useState<number | null>(null);
+  const kbOpen = humanBids && !intro && confirm === null;
+  useEffect(() => { if (!kbOpen) setKbBid(null); }, [kbOpen]);
+  useEffect(() => {
+    if (!kbOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      const legalNow = legalBids(hand, me);
+      if (e.key === 'Enter') {
+        if (kbBid !== null && legalNow.includes(kbBid)) { e.preventDefault(); setKbBid(null); doBid(kbBid); }
+        return;
+      }
+      const dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0; // right / up: higher, left / down: lower
+      if (!dir) return;
+      e.preventDefault();
+      setKbBid((cur) => {
+        if (cur === null) return dir > 0 ? legalNow[0] : legalNow[legalNow.length - 1]; // first press: an end of the row
+        const i = legalNow.indexOf(cur);
+        const next = legalNow[Math.min(legalNow.length - 1, Math.max(0, (i < 0 ? 0 : i) + dir))]; // numbers you cannot choose are skipped
+        return next;
+      });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [kbOpen, kbBid, hand, me]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // keyboard (desktop), your turn to play a card. The cards you may play are numbered 1-9 (0 for the tenth) from the left: that key picks
+  // the card, the same key again plays it. The arrow keys also walk through them, and Enter plays the picked one.
+  const kbPlay = humanPlays && !intro && confirm === null;
+  const playableCards = humanPlays ? (hand.hands[me] ?? []).filter((c) => legal.some((l) => sameCard(l, c))) : [];
+  useEffect(() => {
+    if (!kbPlay) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (/^[0-9]$/.test(e.key)) {
+        const card = playableCards[e.key === '0' ? 9 : Number(e.key) - 1];
+        if (!card) return;
+        e.preventDefault();
+        clickCard(card); // the same rules as a tap: a second press on the picked card plays it
+        return;
+      }
+      if (e.key === 'Enter') {
+        if (selected && performance.now() - selectedAt.current >= RISE_MS) { e.preventDefault(); doPlay(selected); }
+        return;
+      }
+      const dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0; // right / up: higher, left / down: lower
+      if (!dir || playableCards.length === 0) return;
+      e.preventDefault();
+      const i = selected ? playableCards.findIndex((c) => sameCard(c, selected)) : -1;
+      const next = i < 0 ? (dir > 0 ? 0 : playableCards.length - 1) : Math.min(playableCards.length - 1, Math.max(0, i + dir));
+      select(playableCards[next]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [kbPlay, hand, me, selected, legal]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // keyboard (desktop), choosing the wildcard: the arrow keys move over the four suits (or press S, H, D or C), Enter confirms
+  const [kbWild, setKbWild] = useState<Suit | null>(null);
+  const kbWildOpen = humanPicksWild && confirm === null;
+  useEffect(() => { if (!kbWildOpen) setKbWild(null); }, [kbWildOpen]);
+  useEffect(() => {
+    if (!kbWildOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.repeat) return;
+      const letter = ({ s: 'S', h: 'H', d: 'D', c: 'C' } as Record<string, Suit>)[e.key.toLowerCase()];
+      if (letter) {
+        e.preventDefault();
+        if (kbWild === letter) pickWild(letter); // the same key again confirms
+        else setKbWild(letter);
+        return;
+      }
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (kbWild) { e.preventDefault(); pickWild(kbWild); }
+        return;
+      }
+      const dir = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0; // right / up: higher, left / down: lower
+      if (!dir) return;
+      e.preventDefault();
+      const i = kbWild ? SUITS.indexOf(kbWild) : -1;
+      setKbWild(i < 0 ? (dir > 0 ? SUITS[0] : SUITS[SUITS.length - 1]) : SUITS[Math.min(SUITS.length - 1, Math.max(0, i + dir))]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [kbWildOpen, kbWild]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // keyboard (desktop), the round summary: Enter or Space starts the next round (a moment after it appears, so a key still held down does not skip it)
+  const summaryShownAt = useRef(0);
+  useEffect(() => { if (stage === 'summary') summaryShownAt.current = performance.now(); }, [stage]);
+  const kbNext = stage === 'summary' && !!p.onNextRound && confirm === null;
+  useEffect(() => {
+    if (!kbNext) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'Enter' && e.key !== ' ')) return;
+      if (performance.now() - summaryShownAt.current < 600) return;
+      e.preventDefault();
+      p.onNextRound?.();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [kbNext, p.onNextRound]); // eslint-disable-line react-hooks/exhaustive-deps
+  // keyboard (desktop): hold Alt to see the shortcuts, Alt + a letter does it (New game, Scorecard, Sound, Quit, Home)
+  const [altHeld, setAltHeld] = useState(false);
+  const altActions = useRef({ newGame: p.onNewGame ? () => setConfirm('new') : undefined });
+  altActions.current = { newGame: p.onNewGame ? () => setConfirm('new') : undefined };
+  const altBlocked = confirm !== null;
+  useEffect(() => {
+    const onDown = (e: KeyboardEvent) => {
+      if (e.key === 'Alt') { if (!altBlocked) setAltHeld(true); return; }
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || altBlocked) return;
+      const run = (fn?: () => void) => { if (fn) { e.preventDefault(); fn(); } };
+      if (e.code === 'KeyN') run(altActions.current.newGame);
+      else if (e.code === 'KeyS') run(() => setShowScore((v) => !v));
+      else if (e.code === 'KeyM') run(toggleSound);
+      else if (e.code === 'KeyQ') run(() => setConfirm('quit'));
+      else if (e.code === 'KeyH') run(() => setConfirm('home'));
+    };
+    const onUp = (e: KeyboardEvent) => { if (e.key === 'Alt') { e.preventDefault(); setAltHeld(false); } }; // no browser menu when Alt is let go
+    const off = () => setAltHeld(false);
+    window.addEventListener('keydown', onDown);
+    window.addEventListener('keyup', onUp);
+    window.addEventListener('blur', off);
+    return () => { window.removeEventListener('keydown', onDown); window.removeEventListener('keyup', onUp); window.removeEventListener('blur', off); };
+  }, [altBlocked]);
   useEffect(() => {
     if (!banner) return;
     const id = window.setTimeout(() => setBanner(null), 2800 * SPEED);
@@ -604,23 +733,23 @@ export function GameView(p: GameViewProps) {
   return (
     // the table is played with the mouse or by touch only: Enter, Space, Tab and the arrow keys do nothing here
     <div
-      className={`pg-root ${p.spectator ? 'is-spectator' : ''}`}
+      className={`pg-root ${p.spectator ? 'is-spectator' : ''} ${altHeld && !altBlocked ? 'alt-held' : ''}`}
       onKeyDownCapture={(e) => {
         if (e.key === 'Enter' || e.key === ' ' || e.key === 'Tab' || e.key.startsWith('Arrow')) e.preventDefault();
       }}
     >
       <Topbar subtitle={p.subtitle} onBrand={() => setConfirm('home')}>
         {p.onNewGame && (
-          <button type="button" className="btn btn-danger-outline" onClick={() => setConfirm('new')}>
+          <button type="button" className="btn btn-danger-outline" data-key="Alt+N" onClick={() => setConfirm('new')}>
             <RotateCcw size={15} className="new-game-icon" />
             New Game
           </button>
         )}
-        <button type="button" className="btn pg-nav-extra" onClick={() => setShowScore((v) => !v)}>
+        <button type="button" className="btn pg-nav-extra" data-key="Alt+S" onClick={() => setShowScore((v) => !v)}>
           <Eye size={15} className={`pg-eye-icon ${showScore ? '' : 'is-dim'}`} />
           Scorecard
         </button>
-        <button type="button" className="btn pg-nav-extra" onClick={() => setConfirm('quit')}>
+        <button type="button" className="btn pg-nav-extra" data-key="Alt+Q" onClick={() => setConfirm('quit')}>
           <LogOut size={15} className="pg-quit-icon" />
           {p.quitLabel ?? 'Quit'}
         </button>
@@ -646,11 +775,11 @@ export function GameView(p: GameViewProps) {
           </div>
         )}
         <div className="pg-bar-actions pg-bar-extra">
-          <button className="pg-btn small pg-icon-btn" onClick={() => setShowScore((v) => !v)} aria-label="Scorecard">
+          <button className="pg-btn small pg-icon-btn" data-key="Alt+S" onClick={() => setShowScore((v) => !v)} aria-label="Scorecard">
             <Eye size={14} className={`pg-eye-icon ${showScore ? '' : 'is-dim'}`} />
             <span className="pg-bar-label">Scorecard</span>
           </button>
-          <button className="pg-btn small pg-icon-btn" onClick={() => setConfirm('quit')} aria-label={p.quitLabel ?? 'Quit'}>
+          <button className="pg-btn small pg-icon-btn" data-key="Alt+Q" onClick={() => setConfirm('quit')} aria-label={p.quitLabel ?? 'Quit'}>
             <LogOut size={14} className="pg-quit-icon" />
             <span className="pg-bar-label">{p.quitLabel ?? 'Quit'}</span>
           </button>
@@ -755,7 +884,7 @@ export function GameView(p: GameViewProps) {
               return (
                 <button
                   key={b}
-                  className="pg-bid-btn"
+                  className={`pg-bid-btn ${kbBid === b ? 'is-kb' : ''}`}
                   style={{ ['--k' as string]: Math.min(1, b / 13) }} /* a number is always drawn at the same size, whatever the round */
                   disabled={!ok}
                   title={!ok ? `As dealer you can't estimate ${b}: the estimates would add up to ${target}` : `Estimate ${b}`}
@@ -765,6 +894,9 @@ export function GameView(p: GameViewProps) {
                 </button>
               );
             })}
+          </div>
+          <div className={`pg-bid-note pg-bid-kb ${kbBid === null ? 'is-tip' : ''}`}>
+            {kbBid !== null ? `Press Enter to estimate ${kbBid}` : 'Choose your option using arrow keys, and press Enter to confirm'}
           </div>
           {bidBlocked !== null && <div className="pg-bid-note">You are last to estimate, so you can’t choose {bidBlocked}.</div>}
         </div>
@@ -784,6 +916,7 @@ export function GameView(p: GameViewProps) {
             >
               <PlayingCard faceDown />
               <span className="pg-blind-label">Your blind card</span>
+              {humanPlays && <span className="pg-kn" aria-hidden="true">1</span>}
             </button>
           )
         ) : (
@@ -804,6 +937,7 @@ export function GameView(p: GameViewProps) {
                 aria-label={`${cardName(c)}${isLegal ? ', playable' : ''}`}
               >
                 <PlayingCard card={c} />
+                {isLegal && playableCards.indexOf(c) < 10 && <span className="pg-kn" aria-hidden="true">{(playableCards.indexOf(c) + 1) % 10}</span>}
               </button>
             );
           })
@@ -880,11 +1014,12 @@ export function GameView(p: GameViewProps) {
             <h2>You have the highest bid.<br />Choose your Wildcard</h2>
             <div className="pg-wild-suits">
               {SUITS.map((su) => (
-                <button key={su} className={`pg-wild-suit ${isRedSuit(su) ? 'is-red' : ''}`} onClick={() => pickWild(su)} aria-label={SUIT_NAME[su]} title={SUIT_NAME[su]}>
+                <button key={su} className={`pg-wild-suit ${isRedSuit(su) ? 'is-red' : ''} ${kbWild === su ? 'is-kb' : ''}`} onClick={() => pickWild(su)} aria-label={SUIT_NAME[su]} title={SUIT_NAME[su]}>
                   <SuitIcon suit={su} />
                 </button>
               ))}
             </div>
+            <p className="pg-kbtip">{kbWild ? `Press Enter to choose ${SUIT_NAME[kbWild]}` : 'Tip: ← → then Enter, or press S, H, D or C'}</p>
           </div>
         </div>
       )}
@@ -916,12 +1051,14 @@ export function GameView(p: GameViewProps) {
               </tbody>
             </table>
             {p.onNextRound ? (
-              <button className="pg-btn primary" onClick={p.onNextRound}>
-                {lastRound ? 'See final results' : 'Next Round'}
+              <button className={`pg-btn primary ${msLeft !== null ? 'has-fill' : ''}`} onClick={p.onNextRound}>
+                {msLeft !== null && <span className="pg-next-fill" style={{ width: `${Math.max(0, Math.min(100, (1 - msLeft / 10_000) * 100))}%` }} />}
+                <span className="pg-next-label">{lastRound ? 'See final results' : 'Next Round'}</span>
               </button>
             ) : (
               <p className="pg-wait">{p.nextWaitingText ?? 'Waiting…'}</p>
             )}
+            {p.onNextRound && <p className="pg-kbtip">Press Enter or Space to continue</p>}
             {summaryLeft !== null && (
               <p className={`pg-summary-count ${summaryLeft <= 3 ? 'is-urgent' : ''}`} role="timer" aria-live="off">
                 {lastRound ? 'Final results' : 'Next round'} in {summaryLeft}

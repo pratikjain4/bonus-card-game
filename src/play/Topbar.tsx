@@ -3,6 +3,14 @@ import { Volume2, VolumeX } from 'lucide-react';
 import { VERSION_LABEL } from '../version';
 import { isSoundEnabled, playChime, setSoundEnabled, subscribeSound } from '../game/sound';
 
+/** Turns sound and vibration on or off (the mute button, and the Alt+M shortcut). */
+export function toggleSound() {
+  const next = !isSoundEnabled();
+  setSoundEnabled(next);
+  localStorage.setItem('bonus-play-sound', next ? 'on' : 'off');
+  if (next) playChime();
+}
+
 /** The mute button, shared by every play screen. */
 export function SoundButton() {
   const soundOn = useSyncExternalStore(subscribeSound, isSoundEnabled);
@@ -15,13 +23,11 @@ export function SoundButton() {
       onBlur={() => setJustToggled(false)}
       onClick={() => {
         setJustToggled(true);
-        const next = !soundOn;
-        setSoundEnabled(next); // inside the click, so the browser allows audio
-        localStorage.setItem('bonus-play-sound', next ? 'on' : 'off');
-        if (next) playChime();
+        toggleSound(); // inside the click, so the browser allows audio
       }}
       aria-label={soundOn ? 'Mute sounds' : 'Turn sound on'}
       aria-pressed={soundOn}
+      data-key="Alt+M"
       title={soundOn ? 'Sound and vibration on (click to mute)' : 'Sound and vibration off (click to turn on)'}
     >
       <span className={`theme-icon-wrap sound-icon-wrap ${soundOn ? 'is-on' : 'is-off'}`} aria-hidden="true">
@@ -37,6 +43,7 @@ function Brand({ onBrand, children }: { onBrand?: () => void; children: ReactNod
   return (
     <a
       className="brand brand-link"
+      data-key="Alt+H"
       href="/"
       title="Go to the home page"
       onClick={(e) => {

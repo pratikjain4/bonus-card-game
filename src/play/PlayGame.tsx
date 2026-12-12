@@ -158,11 +158,11 @@ export function PlayGame({
   // when your card will be played for you if you have not played it (null when it is not your turn to play)
   const [turnDeadline, setTurnDeadline] = useState<number | null>(null);
 
-  // the round summary waits for you to press Next Round, but only so long (the same 20 s as a card)
+  // the round summary waits for you to press Next Round, but only so long (10 s)
   useEffect(() => {
     if (stage !== 'summary' || !hand) return;
-    setTurnDeadline(Date.now() + 20_000);
-    const t = window.setTimeout(nextRound, 20_000);
+    setTurnDeadline(Date.now() + 10_000);
+    const t = window.setTimeout(nextRound, 10_000);
     return () => { window.clearTimeout(t); setTurnDeadline(null); };
   }, [stage, hand]); // eslint-disable-line react-hooks/exhaustive-deps
 

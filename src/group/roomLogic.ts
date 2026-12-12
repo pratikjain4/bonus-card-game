@@ -81,7 +81,7 @@ export const HUMAN_TURN_LIMIT = 20_000;
 /** The app shows the countdown only for the last part of that time. */
 export const COUNTDOWN_SHOWN = 10_000;
 /** The round summary moves on by itself after this long if the host does not press Next (same limit as a card play). */
-export const SUMMARY_AUTO = 20_000;
+export const SUMMARY_AUTO = 10_000;
 /** A room nobody is connected to is thrown away after this long. */
 export const IDLE_EXPIRY = 24 * 60 * 60 * 1000; // a room nobody has played in for this long is deleted, with all its data
 

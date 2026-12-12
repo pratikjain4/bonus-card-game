@@ -40,6 +40,17 @@ export function HowItWorks({ onDone }: { onDone: () => void }) {
   }, [step, last]);
   const finish = () => { markSeen(); onDone(); };
 
+  // keyboard: Enter, Space or → for the next step (and to finish), Esc to skip
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === 'Escape') { e.preventDefault(); finish(); }
+      else if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowRight') { e.preventDefault(); if (last) finish(); else setStep((x) => x + 1); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [last]); // eslint-disable-line react-hooks/exhaustive-deps
+
   return (
     <div className="hiw" role="dialog" aria-modal="true" aria-label="How it works">
       <div className="hiw-card">

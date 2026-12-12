@@ -153,6 +153,9 @@
 .pc-btn.playable { cursor: pointer; z-index: 2; touch-action: none; user-select: none; -webkit-user-select: none; } /* touch-action: so a swipe up throws the card instead of scrolling the page */ /* playable cards sit above the greyed-out ones they overlap */
 .pc-btn.is-illegal { z-index: 0; }
 .pc-btn.playable .pc { box-shadow: 0 0 0 2px #22c55e, 0 3px 10px rgba(0, 0, 0, .3); }
+@keyframes pgGlow { 0%, 100% { box-shadow: 0 0 0 2px #22c55e, 0 0 0 2px rgba(34, 197, 94, .55), 0 3px 10px rgba(0, 0, 0, .3); } 50% { box-shadow: 0 0 0 2px #22c55e, 0 0 0 8px rgba(34, 197, 94, 0), 0 3px 10px rgba(0, 0, 0, .3); } }
+.pc-btn.playable:not(:hover):not(.is-selected):not(.is-locked) .pc { animation: pgGlow 1.6s ease-out infinite; } /* the green ring softly pulses outward while it is your turn */
+@media (prefers-reduced-motion: reduce) { .pc-btn.playable .pc { animation: none !important; } }
 .pc-btn:not(.blind):not(.is-illegal):not(.is-locked):hover { transform: translateY(-10px) scale(1.02); z-index: 5; }
 .pc-btn.blind:not(.is-locked):hover { transform: translateY(-6px); }
 .pc-btn.is-selected, .pc-btn.is-selected:hover { transform: translateY(-20px) scale(1.04); z-index: 6; }
@@ -688,3 +691,31 @@ html.pg-refresh-ok.pg-refresh-ok body {
 /* game over: a clear gap between the standings and the three buttons */
 .pg-over .pg-standings { margin-bottom: 44px; }
 .pg-over .pg-actions { margin-top: 6px; }
+
+/* keyboard-chosen estimate (arrow keys); Enter confirms it */
+.pg-bid-btn.is-kb:not(:disabled) { background: var(--accent-primary); color: #fff; transform: translateY(-3px); box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--accent-primary); }
+.pg-bid-kb { font-weight: 700; }
+.pg-bid-kb.is-tip { font-weight: 500; opacity: .6; } /* always there on a computer, so nothing moves when you start using the keys */
+@media (hover: none), (max-width: 640px) { .pg-bid-kb { display: none; } }
+
+/* the key that picks a card (computers only): a small number above each card you may play */
+.pg-kn { display: none; position: absolute; left: 50%; transform: translateX(-50%); bottom: -22px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #e5e7eb; color: #4b5563; font-size: .7rem; font-weight: 800; line-height: 18px; text-align: center; pointer-events: none; }
+@media (hover: hover) and (min-width: 641px) { .pg-kn { display: block; } }
+
+/* keyboard play: highlight for the suit chosen with the arrow keys, and the small tips (computers only) */
+.pg-wild-suit.is-kb { transform: translateY(-4px) scale(1.06); border-color: #facc15; background: #fefce8; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #facc15, 0 10px 20px -8px rgba(250, 204, 21, .8); }
+.pg-kbtip { display: none; margin: 10px 0 0; text-align: center; font-size: .78rem; color: var(--text-muted); }
+@media (hover: hover) and (min-width: 641px) { .pg-kbtip { display: block; } }
+@media (hover: hover) and (min-width: 641px) { .pg-hand { padding-bottom: 30px; } } /* room for the key numbers under the cards */
+
+/* Next Round button: a darker fill grows from left to right as the automatic start gets closer */
+.pg-btn.primary.has-fill { position: relative; overflow: hidden; }
+.pg-next-fill { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(0, 0, 0, .28); transition: width .3s linear; pointer-events: none; }
+.pg-next-label { position: relative; }
+
+/* hold Alt: each button shows its own shortcut just below it (computers only) */
+@media (hover: hover) and (min-width: 641px) {
+  .pg-root.alt-held [data-key] { position: relative; }
+  .pg-root.alt-held [data-key]::after { content: attr(data-key); position: absolute; top: 100%; left: 50%; transform: translate(-50%, 4px); z-index: 70; padding: 2px 7px; border-radius: 6px; background: #111827; color: #f9fafb; font: 700 .72rem/1.5 inherit; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 10px rgba(0, 0, 0, .3); animation: pgKeyFade .15s ease-out; }
+  @keyframes pgKeyFade { from { opacity: 0; } }
+}
